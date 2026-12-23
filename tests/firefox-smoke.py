@@ -21,7 +21,7 @@ class Fixture(http.server.BaseHTTPRequestHandler):
         body = b"""<!doctype html><title>Keyboard fixture</title><h1>Test targets</h1>
         <button id="sample">Sample</button><input id="field" type="text">
         <script>sample.addEventListener('click',()=>document.body.dataset.clicked='yes')</script>
-        <a id="actionLink" href="/destination">Action link</a><div style="height:2200px"></div><a href="/next">Far away</a>"""
+        <a id="actionLink" href="/destination">Action link</a> <a id="otherLink" href="/other-destination">Second link</a><div style="height:2200px"></div><a href="/next">Far away</a>"""
         self.send_response(200)
         self.send_header("Content-Type", "text/html; charset=utf-8")
         self.end_headers()
@@ -122,6 +122,11 @@ with tempfile.TemporaryDirectory(prefix="keynav-firefox-") as directory, http.se
                 evaluate("document.querySelector('#actionLink').focus()")
                 keys("F",("\ue008",))
                 assert evaluate("return document.documentElement.children.length") == 3
+                keys("a")
+                keys("\ue00c")
+                assert evaluate("return document.activeElement.id") == "actionLink"
+                keys("F",("\ue008",))
+                keys("s")
                 keys("c")
                 time.sleep(.3)
                 assert evaluate("return document.documentElement.children.length") == 3
@@ -129,7 +134,7 @@ with tempfile.TemporaryDirectory(prefix="keynav-firefox-") as directory, http.se
                 evaluate("const field=document.querySelector('#field'); field.value=''; field.focus()")
                 paste_modifier = "\ue03d" if platform.system() == "Darwin" else "\ue009"
                 keys("v",(paste_modifier,))
-                assert evaluate("return document.querySelector('#field').value") == url+"/destination"
+                assert evaluate("return document.querySelector('#field').value") == url+"/other-destination"
                 evaluate("document.activeElement.blur()")
                 keys("F",("\ue008",))
                 keys("a")
@@ -174,7 +179,7 @@ with tempfile.TemporaryDirectory(prefix="keynav-firefox-") as directory, http.se
                     assert evaluate("return document.documentElement.children.length") == 2
                     keys("f")
                     assert evaluate("return document.documentElement.children.length") == 2
-                print("Passed: paused default, hints, text entry, scroll, guide, navigation, global on/off in existing and new tabs, link menu, copied URL, new-tab action, and back/forward history.")
+                print("Passed: paused default, hints, text entry, scroll, guide, navigation, global on/off in existing and new tabs, link menu, Escape and selecting a different link, copied URL, new-tab action, and back/forward history.")
         finally:
             server.shutdown()
             proc.terminate()

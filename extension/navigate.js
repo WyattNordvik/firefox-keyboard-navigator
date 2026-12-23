@@ -107,7 +107,7 @@
     guide.setAttribute("aria-label","Keyboard Navigator quick start");
     add("h2","","Keyboard Navigator",guide);
     add("p","",`Press ${bindings.hints}, then type the yellow label next to what you want. Scroll and use ${bindings.hints} again to see farther down. Escape closes any overlay. Press Alt+Shift+K to pause or resume across tabs.`,guide);
-    add("p","",`Press ${bindings.linkActions} for link actions. Use a yellow label, or focus a link first. Then Enter opens it, N opens a new tab, and C copies the address.`,guide);
+    add("p","",`Press ${bindings.linkActions} for link actions. Type a yellow label to choose a link. Then Enter opens it, N opens a new tab, and C copies the address.`,guide);
     add("p","","Try it on YouTube: scroll to the video you want, then hint it directly. Inside a text field, your normal typing takes over.",guide);
     const list = add("dl","","",guide);
     for (const [name,[,description]] of Object.entries(K.actions)) {
@@ -224,11 +224,7 @@
     if (event.repeat && ["hints","linkActions","back","forward","edit","help","top","bottom"].includes(action)) return;
     consume(event);
     if (action==="hints") showHints("links");
-    else if (action==="linkActions") {
-      const link=document.activeElement?.closest?.("a[href]");
-      if (link && targetRect(link) && K.webAddress(link.href)) showLinkActions(link);
-      else showHints("actionHints");
-    }
+    else if (action==="linkActions") showHints("actionHints");
     else if (action==="edit") showHints("fields");
     else if (action==="help") showHelp();
     else if (action==="back" || action==="forward") {

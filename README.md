@@ -13,7 +13,7 @@ Skip the parade of Tab presses. Show letter hints on the links and controls alre
 |---|---|
 | Alt+Shift+K | Toggle navigation across open and new web tabs |
 | f | Show visible link and control hints |
-| Shift+F | Show link action hints or actions for the focused link |
+| Shift+F | Show fresh link action hints |
 | Shift+H / Shift+L | Go back / forward in the current tab |
 | j / k | Scroll down / up |
 | d / u | Scroll down / up a screen |
@@ -24,7 +24,7 @@ Skip the parade of Tab presses. Show letter hints on the links and controls alre
 
 Open the toolbar button or the extension's preferences to view and rebind the single-key commands or open an interactive practice page. Capital letters use Shift. The global toggle and Escape are fixed. Normal typing in editable fields is unaffected. The extension skips Ctrl, Command, and Alt shortcuts, except for its own toggle. Pause to return single keys to the site (e.g. YouTube's native **K** for play/pause).
 
-For link actions, use **Shift+F** and type a label (or focus a link first). Choose **Enter** to open normally, **N** for a new tab, or **C** to copy its address. **Escape** closes the menu. Link actions apply to ordinary HTTP and HTTPS links.
+For link actions, use **Shift+F** and type a label. Choose **Enter** to open normally, **N** for a new tab, or **C** to copy its address. **Escape** closes the menu. Link actions apply to ordinary HTTP and HTTPS links.
 
 ## Installation
 
