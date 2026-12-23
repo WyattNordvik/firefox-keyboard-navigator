@@ -20,8 +20,11 @@ class Fixture(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         body = b"""<!doctype html><title>Keyboard fixture</title><h1>Test targets</h1>
         <button id="sample">Sample</button><input id="field" type="text">
-        <script>sample.addEventListener('click',()=>document.body.dataset.clicked='yes')</script>
+        <script>sample.addEventListener('click',()=>document.body.dataset.clicked='yes');
+        window.addEventListener('keydown',e=>{if(e.key==='i') document.body.dataset.siteSawSearchKey='yes'},true)</script>
         <a id="actionLink" href="/destination">Action link</a> <a id="otherLink" href="/other-destination">Second link</a><div style="height:2200px"></div><a href="/next">Far away</a>"""
+        if self.path=="/already-open":
+            body=body.replace(b"<title>Keyboard fixture",b"<title>Different test destination")
         self.send_response(200)
         self.send_header("Content-Type", "text/html; charset=utf-8")
         self.end_headers()
@@ -35,15 +38,7 @@ with tempfile.TemporaryDirectory(prefix="keynav-firefox-") as directory, http.se
     profile.mkdir()
     with zipfile.ZipFile(base/"keynav.xpi","w") as archive:
         for path in sorted((root/"extension").iterdir()):
-            if path.name!="manifest.json":
-                archive.write(path,path.name)
-        manifest=json.loads((root/"extension/manifest.json").read_text())
-        manifest["content_scripts"][0]["js"].append("test-fixture.js")
-        archive.writestr("manifest.json",json.dumps(manifest))
-        archive.writestr("test-fixture.js", """
-          if (location.hostname==="127.0.0.1" && location.pathname==="/test-enable-number-tabs")
-            browser.storage.local.set({numberTabs:true}).then(()=>document.body.dataset.numberTabs="enabled");
-        """)
+            archive.write(path,path.name)
     with socket.socket() as probe:
         probe.bind(("127.0.0.1",0))
         port=probe.getsockname()[1]
@@ -194,28 +189,22 @@ with tempfile.TemporaryDirectory(prefix="keynav-firefox-") as directory, http.se
                 time.sleep(.25)
                 keys("2",("\ue00a",))
                 assert evaluate("return document.visibilityState") == "visible"
-                call("WebDriver:SwitchToWindow",handle=third)
-                call("WebDriver:Navigate",url=url+"/test-enable-number-tabs")
-                time.sleep(.3)
-                assert evaluate("return document.body.dataset.numberTabs") == "enabled"
-                call("WebDriver:Navigate",url=url+"/third")
-                call("WebDriver:SwitchToWindow",handle=first)
-                time.sleep(.3)
-                evaluate("document.querySelector('#field').focus()")
-                keys("2",("\ue00a",))
-                assert evaluate("return document.visibilityState") == "visible"
-                evaluate("document.activeElement.blur()")
-                keys("2",("\ue00a",))
+                keys("T",("\ue008",))
+                time.sleep(.25)
+                assert evaluate("return document.documentElement.children.length") == 3
+                keys("\ue00c")
+                assert evaluate("return document.documentElement.children.length") == 2
+                keys("T",("\ue008",))
+                time.sleep(.25)
+                evaluate("delete document.body.dataset.siteSawSearchKey")
+                for letter in "different": keys(letter)
+                assert evaluate("return document.body.dataset.siteSawSearchKey ?? null") is None
+                keys("\ue007")
                 time.sleep(.25)
                 assert evaluate("return document.visibilityState") == "hidden"
                 call("WebDriver:SwitchToWindow",handle=second)
                 assert evaluate("return location.pathname") == "/already-open"
-                keys("9",("\ue00a",))
-                time.sleep(.25)
-                assert evaluate("return document.visibilityState") == "hidden"
-                call("WebDriver:SwitchToWindow",handle=third)
-                assert evaluate("return location.pathname") == "/third"
-                print("Passed: paused default, hints, text entry, scroll, guide, navigation, global on/off in existing and new tabs, link menu, Escape and selecting a different link, copied URL, background-tab action without switching, back/forward history, and opt-in Option-number tab switching.")
+                print("Passed: install, core navigation, history, clipboard, background links, and finding a tab by title then switching to it.")
         finally:
             server.shutdown()
             proc.terminate()

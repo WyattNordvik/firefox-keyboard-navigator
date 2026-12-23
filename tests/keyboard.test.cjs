@@ -25,10 +25,10 @@ test("editable target detection",()=>{
   assert.equal(K.typing({closest:()=>null}),false);
   assert.equal(K.typing(undefined),false);
 });
-test("manifest only requests storage, clipboard writing, and normal web pages",()=>{
+test("manifest requests storage, clipboard writing, and tab metadata, not history",()=>{
   const manifest=JSON.parse(fs.readFileSync("extension/manifest.json","utf8"));
   assert.equal(manifest.manifest_version,3);
-  assert.deepEqual(manifest.permissions,["storage","clipboardWrite"]);
+  assert.deepEqual(manifest.permissions,["storage","clipboardWrite","tabs"]);
   assert.deepEqual(manifest.content_scripts[0].matches,["https://*/*","http://*/*"]);
   assert.deepEqual(manifest.browser_specific_settings.gecko.data_collection_permissions.required,["none"]);
   for (const file of [...manifest.background.scripts,...manifest.content_scripts[0].js,manifest.options_ui.page]) assert.ok(fs.existsSync("extension/"+file),file);
@@ -44,4 +44,13 @@ test("link action addresses and binding upgrades",()=>{
   assert.notEqual(K.load({...legacy,hints:"F"}).linkActions,"F");
   assert.equal(K.webAddress("https://example.com/test"),"https://example.com/test");
   for (const url of ["javascript:alert(1)","data:text/html,example","https://user:pass@example.com","about:config","/relative"]) assert.equal(K.webAddress(url),null);
+});
+test("tab search matches title and site without changing tab order",()=>{
+  const tabs=[{title:"Dune sequel",site:"imdb.com"},{title:"Dune trailer",site:"youtube.com"},{title:"Local news",site:"youtube.com"}];
+  assert.deepEqual(K.matchingTabs(tabs," YOUTUBE  Dune "),[tabs[1]]);
+  assert.deepEqual(K.matchingTabs(tabs,""),tabs);
+  assert.deepEqual(K.matchingTabs(tabs,"not found"),[]);
+  const {tabSearch,...old}=K.defaults;
+  assert.equal(K.load({...old,hints:"T"}).hints,"T");
+  assert.notEqual(K.load({...old,hints:"T"}).tabSearch,"T");
 });

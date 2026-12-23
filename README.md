@@ -21,13 +21,13 @@ Skip the parade of Tab presses. Show letter hints on the links and controls alre
 | i | Pick a visible text field |
 | ? | Show the shortcut guide |
 | Esc | Dismiss the active overlay |
-| Option+1–8 / Option+9 | Jump to a visible tab / the last visible tab (optional; Alt on other keyboards) |
+| Shift+T | Search tabs in this window by title or site |
 
 Open the toolbar button or the extension's preferences to view and rebind the single-key commands or open an interactive practice page. Capital letters use Shift. The global toggle and Escape are fixed. Normal typing in editable fields is unaffected. The extension skips Ctrl, Command, and Alt shortcuts, except for its own toggle. Pause to return single keys to the site (e.g. YouTube's native **K** for play/pause).
 
 For link actions, use **Shift+F** and type a label. Choose **Enter** to open normally, **N** for a background tab without switching away, or **C** to copy its address. **Escape** closes the menu. Link actions apply to ordinary HTTP and HTTPS links.
 
-Enable Option-number tab switching in the extension preferences. It works only on regular web pages, when Navigator is on and you are not editing text. It skips hidden tabs and does not change Firefox’s native shortcuts.
+With Navigator on, **Shift+T** opens a picker for visible tabs in this window. Type to filter, use the arrow keys to choose, and press **Enter** to switch or **Esc** to close. It replaces the preview’s Option-number aliases; Firefox’s native shortcuts are unchanged.
 
 ## Installation
 
@@ -36,7 +36,7 @@ Enable Option-number tab switching in the extension preferences. It works only o
 
 ## Permissions and limits
 
-- It runs a content script on HTTP and HTTPS pages to find visible page targets and place hint labels. The permission applies to ordinary sites broadly so it can work without a toolbar click on each one. It does not request tab history or access to all tab metadata.
+- It runs a content script on HTTP and HTTPS pages to find visible page targets and place hint labels. The permission applies to ordinary sites broadly so it can work without a toolbar click on each one. It uses the tabs permission to read titles and site names of open tabs in the current window when you open the picker. It does not read browsing history or save tab data.
 - Clipboard permission only writes a link address when you choose Copy. It never reads the clipboard.
 - Stores your shortcut choices locally, and the enabled/paused state for the Firefox session. No telemetry, remote dependencies, requests initiated by the extension, recorded keys, or page content storage. Opening a hint that points to a link still navigates normally.
 - It cannot run on Firefox internal pages, Mozilla's restricted pages or the built-in PDF viewer. The initial version does not traverse embedded frames or shadow DOM, or recognize unlabeled controls that expose no standard focus/click semantics. It only hints currently visible targets; it does not index the rest of the page. Some custom sites or OS-level shortcuts may conflict.

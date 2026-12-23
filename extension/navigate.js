@@ -1,8 +1,7 @@
 (() => {
   "use strict";
   const K = globalThis.KeyNav;
-  let bindings = {...K.defaults}, panel, shadow, mode, prefix = "", markers = [], refresh, restoreFocus;
-  let numberTabs = false;
+  let bindings = {...K.defaults}, panel, shadow, mode, prefix = "", markers = [], refresh, restoreFocus, pickerKey, pickerInput;
   let active = false, stateRevision = 0, togglePending = false;
   function syncState() {
     const revision = ++stateRevision;
@@ -17,15 +16,14 @@
   });
   syncState();
   window.addEventListener("pageshow", event => {if (event.persisted) syncState();});
-  browser.storage.local.get(["bindings","numberTabs"]).then(prefs => {bindings = K.load(prefs.bindings);numberTabs = prefs.numberTabs === true;}).catch(() => {});
+  browser.storage.local.get("bindings").then(prefs => {bindings = K.load(prefs.bindings);}).catch(() => {});
   browser.storage.onChanged.addListener((changes, area) => {
     if (area !== "local") return;
     if (changes.bindings) bindings = K.load(changes.bindings.newValue);
-    if (changes.numberTabs) numberTabs = changes.numberTabs.newValue === true;
   });
   const fields = 'textarea, input:not([type]), input:is([type="text"],[type="search"],[type="url"],[type="email"],[type="tel"],[type="number"]), [role="textbox"], [contenteditable="true"], [contenteditable=""]';
   const controls = 'a[href], button, input:not([type="hidden"]), select, textarea, summary, [role="button"], [role="link"], [role="menuitem"], [role="tab"], [tabindex]:not([tabindex="-1"])';
-  const escape = () => {panel?.remove(); panel = shadow = mode = null; prefix = ""; markers = []; restoreFocus=null; cancelAnimationFrame(refresh);};
+  const escape = () => {panel?.remove(); panel = shadow = mode = null; prefix = ""; markers = []; restoreFocus=pickerKey=pickerInput=null; cancelAnimationFrame(refresh);};
   function setActive(enabled) {
     active = enabled === true;
     if (!active) escape();
@@ -58,6 +56,10 @@
       .hint{padding:2px 5px;line-height:17px;min-width:24px;text-align:center;white-space:nowrap;color:#1d2230;background:#ffdf81;border-color:#302c23}
       .notice{bottom:14px;left:50%;transform:translateX(-50%);padding:7px 12px;max-width:90vw;text-align:center}
       .guide{top:12px;right:12px;padding:16px;width:min(440px,95vw);max-height:90vh;overflow:auto;pointer-events:auto}
+      .tab-picker{top:10vh;left:50%;right:auto;transform:translateX(-50%);width:min(620px,92vw)}
+      .tab-picker input{box-sizing:border-box;width:100%;padding:9px;border:1px solid #aabbd9;border-radius:5px;background:#fff;color:#19263d;font:inherit}
+      .tab-list{max-height:49vh;overflow:auto;margin:8px 0}.tab-row{padding:8px;border-radius:5px;cursor:pointer;overflow-wrap:anywhere}
+      .tab-row[aria-selected="true"]{background:#ffdf81;color:#19263d}.tab-site{font-size:12px;font-weight:400}
       .guide h2{font:700 19px system-ui;margin:0 0 8px}.guide dl{display:grid;grid-template-columns:minmax(38px,auto) 1fr;gap:6px 12px;margin:13px 0}.guide dd{margin:0}
       kbd{color:#ffdf81;font:700 14px ui-monospace,monospace}.guide button{padding:6px 10px;background:#ffdf81;color:#19263d;border:0;border-radius:5px;font:700 14px system-ui}
     `);
@@ -112,13 +114,75 @@
     add("p","",`Press ${bindings.hints}, then type the yellow label next to what you want. Scroll and use ${bindings.hints} again to see farther down. Escape closes any overlay. Press Alt+Shift+K to pause or resume across tabs.`,guide);
     add("p","",`Press ${bindings.linkActions} for link actions. Type a yellow label to choose a link. Then Enter opens it, N opens a background tab, and C copies the address.`,guide);
     add("p","","Try it on YouTube: scroll to the video you want, then hint it directly. Inside a text field, your normal typing takes over.",guide);
-    if (numberTabs) add("p","","Option+1–8 jumps to a visible tab; Option+9 jumps to the last tab.",guide);
     const list = add("dl","","",guide);
     for (const [name,[,description]] of Object.entries(K.actions)) {
       add("kbd","",bindings[name],add("dt","","",list)); add("dd","",description,list);
     }
     const close = add("button","","Close tutorial (Esc)",guide);
     close.type="button"; close.addEventListener("click",escape);
+  }
+  function showTabPicker() {
+    const previous=document.activeElement;
+    escape();restoreFocus=previous;mode="tabs";overlay();
+    const owner=panel, box=add("section","guide tab-picker");
+    box.setAttribute("role","dialog");box.setAttribute("aria-modal","true");box.setAttribute("aria-label","Switch tabs");
+    add("h2","","Switch tabs",box);
+    const input=add("input","","",box);
+    input.type="search";input.placeholder="Type a tab title or site";input.autocomplete="off";
+    input.setAttribute("role","combobox");input.setAttribute("aria-autocomplete","list");
+    input.setAttribute("aria-label","Search open tabs");input.setAttribute("aria-expanded","true");
+    input.setAttribute("aria-controls","keynav-tab-list");
+    const list=add("div","tab-list","",box);
+    list.id="keynav-tab-list";list.setAttribute("role","listbox");list.setAttribute("aria-label","Open tabs");
+    const status=add("p","","Loading tabs…",box);status.setAttribute("role","status");
+    let tabs=[], matches=[], selected=0, pending=false;
+    function highlight() {
+      for (const [i,row] of Array.from(list.children).entries()) row.setAttribute("aria-selected",String(i===selected));
+      const row=list.children[selected];
+      if (row) {input.setAttribute("aria-activedescendant",row.id);row.scrollIntoView({block:"nearest"});}
+      else input.removeAttribute("aria-activedescendant");
+    }
+    function draw() {
+      matches=K.matchingTabs(tabs,input.value);
+      selected=0;
+      list.replaceChildren();
+      for (const [index,tab] of matches.entries()) {
+        const row=add("div","tab-row","",list);
+        row.id="keynav-tab-"+index;row.setAttribute("role","option");
+        add("div","",tab.title,row);
+        add("div","tab-site",[tab.site,tab.active?"Current tab":""].filter(Boolean).join(" · "),row);
+        row.addEventListener("click", event=>{if (event.isTrusted) choose(index);});
+      }
+      status.textContent=matches.length ? `${matches.length} ${matches.length===1?"tab":"tabs"} · ↑ ↓ to choose · Enter to switch · Esc to close` : "No matching tabs";
+      highlight();
+    }
+    async function choose(index) {
+      const tab=matches[index];
+      if (!tab || pending) return;
+      pending=true;
+      try {
+        const switched=await browser.runtime.sendMessage({type:"keynav-pick-tab",id:tab.id});
+        if (panel!==owner) return;
+        if (switched) dismissMenu();
+        else status.textContent="That tab is no longer available. Press Esc and reopen the search.";
+      } catch {if (panel===owner) status.textContent="Could not switch tabs.";}
+      finally {pending=false;}
+    }
+    pickerInput=draw;
+    pickerKey=event=>{
+      if (!event.isTrusted || event.isComposing) return;
+      if (event.key==="Tab") {consume(event);return;}
+      if (event.key==="ArrowDown" || event.key==="ArrowUp") {
+        consume(event);
+        if (matches.length) {selected=(selected+(event.key==="ArrowDown"?1:-1)+matches.length)%matches.length;highlight();}
+      } else if (event.key==="Enter") {consume(event);if (!event.repeat) choose(selected);}
+    };
+    input.focus({preventScroll:true});
+    browser.runtime.sendMessage({type:"keynav-list-tabs"}).then(found=>{
+      if (panel!==owner) return;
+      if (!Array.isArray(found)) {status.textContent="Could not read the tabs in this window.";return;}
+      tabs=found;draw();
+    }).catch(()=>{if(panel===owner) status.textContent="Could not read the tabs in this window.";});
   }
   function showLinkActions(link) {
     const address = K.webAddress(link?.href);
@@ -194,7 +258,7 @@
   window.addEventListener("keydown", event => {
     if (!event.isTrusted || event.defaultPrevented || event.isComposing || event.keyCode===229) return;
     const key = event.key;
-    if (key === "Escape" && mode) {consume(event); if (mode==="linkMenu") dismissMenu(); else escape();return;}
+    if (key === "Escape" && mode) {consume(event); if (mode==="linkMenu" || mode==="tabs") dismissMenu(); else escape();return;}
     if (event.altKey && event.shiftKey && !event.ctrlKey && !event.metaKey && event.code === "KeyK") {
       if (event.repeat) return;
       consume(event);
@@ -208,18 +272,13 @@
       }).catch(syncState).finally(() => {togglePending=false;});
       return;
     }
-    if (!active || event.ctrlKey || event.metaKey || event.composedPath().some(K.typing)) return;
-    if (event.altKey) {
-      const number = numberTabs && !event.shiftKey && mode !== "linkMenu" && mode !== "help" && /^Digit[1-9]$/.test(event.code) && Number(event.code.slice(-1));
-      if (!number) return;
-      consume(event);
-      if (!event.repeat) {
-        escape();
-        browser.runtime.sendMessage({type:"keynav-switch-tab",number}).catch(()=>{});
-      }
+    if (mode==="tabs") {
+      event.stopImmediatePropagation();
+      pickerKey?.(event);
       return;
     }
-    if (mode === "help" || mode === "linkMenu") return;
+    if (!active || event.altKey || event.ctrlKey || event.metaKey || event.composedPath().some(K.typing)) return;
+    if (mode === "help" || mode === "linkMenu" || mode === "tabs") return;
     if (mode === "links" && key === bindings.linkActions) {
       consume(event); if (!event.repeat) showHints("actionHints");return;
     }
@@ -236,10 +295,11 @@
     }
     const action=Object.keys(bindings).find(name=>bindings[name]===key);
     if (!action) return;
-    if (event.repeat && ["hints","linkActions","back","forward","edit","help","top","bottom"].includes(action)) return;
+    if (event.repeat && ["hints","linkActions","tabSearch","back","forward","edit","help","top","bottom"].includes(action)) return;
     consume(event);
     if (action==="hints") showHints("links");
     else if (action==="linkActions") showHints("actionHints");
+    else if (action==="tabSearch") showTabPicker();
     else if (action==="edit") showHints("fields");
     else if (action==="help") showHelp();
     else if (action==="back" || action==="forward") {
@@ -249,6 +309,13 @@
     }
     else {escape();scroll(action,event);}
   },true);
+  for (const name of ["keypress","keyup","beforeinput","input","compositionstart","compositionupdate","compositionend","paste","copy","cut"]) {
+    window.addEventListener(name,event=>{
+      if (mode!=="tabs" || !event.composedPath().includes(panel)) return;
+      event.stopImmediatePropagation();
+      if (name==="input") pickerInput?.();
+    },true);
+  }
   window.addEventListener("click", event => {if(panel && !event.composedPath().includes(panel)) escape();}, true);
   function reposition() {
     if (mode!=="fields" && mode!=="links" && mode!=="actionHints") return;

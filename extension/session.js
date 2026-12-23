@@ -13,20 +13,25 @@ async function notifyPages(active) {
 
 browser.runtime.onMessage.addListener((message,sender) => {
   if (sender.id !== browser.runtime.id) return;
-  if (message?.type === "keynav-switch-tab") {
-    const source=sender.tab, number=message.number;
-    if (!Number.isInteger(source?.id) || !Number.isInteger(source.windowId) ||
-        !Number.isInteger(number) || number < 1 || number > 9) return Promise.resolve(false);
-    return Promise.all([updates.then(readActive),browser.storage.local.get("numberTabs")])
-      .then(async ([active,prefs]) => {
-        if (!active || prefs.numberTabs !== true) return false;
-        const tabs = (await browser.tabs.query({windowId:source.windowId,hidden:false})).sort((a,b)=>a.index-b.index);
-        if (!tabs.some(tab=>tab.id===source.id && tab.active)) return false;
-        const target = number===9 ? tabs.at(-1) : tabs[number-1];
+  if (message?.type === "keynav-list-tabs" || message?.type === "keynav-pick-tab") {
+    const source=sender.tab;
+    if (!Number.isInteger(source?.id) || !Number.isInteger(source.windowId)) return;
+    return updates.then(async ()=>{
+      if (!(await readActive())) return null;
+      const tabs=(await browser.tabs.query({windowId:source.windowId,hidden:false})).sort((a,b)=>a.index-b.index);
+      if (!tabs.some(tab=>tab.id===source.id && tab.active)) return null;
+      if (message.type === "keynav-pick-tab") {
+        const target=tabs.find(tab=>tab.id===message.id);
         if (!target) return false;
-        if (target.id!==source.id) await browser.tabs.update(target.id,{active:true});
+        if (source.id!==target.id) await browser.tabs.update(target.id,{active:true});
         return true;
-      }).catch(()=>false);
+      }
+      return tabs.map(tab=>{
+        let site="";
+        try {site=new URL(tab.url).hostname;} catch {}
+        return {id:tab.id,title:tab.title || "Untitled tab",site,active:tab.id===source.id};
+      });
+    }).catch(()=>null);
   }
   if (message?.type === "keynav-open-background") {
     const url = typeof message.address === "string" && KeyNav.webAddress(message.address);
