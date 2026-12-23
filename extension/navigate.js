@@ -1,7 +1,7 @@
 (() => {
   "use strict";
   const K = globalThis.KeyNav;
-  let bindings = {...K.defaults}, panel, shadow, mode, prefix = "", markers = [], refresh, restoreFocus, pickerKey, pickerInput;
+  let bindings = {...K.defaults}, panel, shadow, mode, prefix = "", markers = [], scrollTimer, restoreFocus, hintScrollMode, pickerOpening=false;
   let active = false, stateRevision = 0, togglePending = false;
   function syncState() {
     const revision = ++stateRevision;
@@ -23,7 +23,7 @@
   });
   const fields = 'textarea, input:not([type]), input:is([type="text"],[type="search"],[type="url"],[type="email"],[type="tel"],[type="number"]), [role="textbox"], [contenteditable="true"], [contenteditable=""]';
   const controls = 'a[href], button, input:not([type="hidden"]), select, textarea, summary, [role="button"], [role="link"], [role="menuitem"], [role="tab"], [tabindex]:not([tabindex="-1"])';
-  const escape = () => {panel?.remove(); panel = shadow = mode = null; prefix = ""; markers = []; restoreFocus=pickerKey=pickerInput=null; cancelAnimationFrame(refresh);};
+  const escape = () => {panel?.remove(); panel = shadow = mode = null; prefix = ""; markers = []; restoreFocus=hintScrollMode=null; clearTimeout(scrollTimer);};
   function setActive(enabled) {
     active = enabled === true;
     if (!active) escape();
@@ -56,10 +56,6 @@
       .hint{padding:2px 5px;line-height:17px;min-width:24px;text-align:center;white-space:nowrap;color:#1d2230;background:#ffdf81;border-color:#302c23}
       .notice{bottom:14px;left:50%;transform:translateX(-50%);padding:7px 12px;max-width:90vw;text-align:center}
       .guide{top:12px;right:12px;padding:16px;width:min(440px,95vw);max-height:90vh;overflow:auto;pointer-events:auto}
-      .tab-picker{top:10vh;left:50%;right:auto;transform:translateX(-50%);width:min(620px,92vw)}
-      .tab-picker input{box-sizing:border-box;width:100%;padding:9px;border:1px solid #aabbd9;border-radius:5px;background:#fff;color:#19263d;font:inherit}
-      .tab-list{max-height:49vh;overflow:auto;margin:8px 0}.tab-row{padding:8px;border-radius:5px;cursor:pointer;overflow-wrap:anywhere}
-      .tab-row[aria-selected="true"]{background:#ffdf81;color:#19263d}.tab-site{font-size:12px;font-weight:400}
       .guide h2{font:700 19px system-ui;margin:0 0 8px}.guide dl{display:grid;grid-template-columns:minmax(38px,auto) 1fr;gap:6px 12px;margin:13px 0}.guide dd{margin:0}
       kbd{color:#ffdf81;font:700 14px ui-monospace,monospace}.guide button{padding:6px 10px;background:#ffdf81;color:#19263d;border:0;border-radius:5px;font:700 14px system-ui}
     `);
@@ -75,6 +71,13 @@
       if (points.some(([x,y]) => {const hit = document.elementFromPoint(x,y);return hit === el || (hit && el.contains(hit));})) return {left,top};
     }
     return null;
+  }
+  function placeBadge(badge,{left,top},used) {
+    const x=Math.min(innerWidth-36,left+2);
+    let y=Math.min(innerHeight-25,top+2);
+    for (let n=0;n<8 && used.some(([a,b])=>Math.abs(a-x)<36 && Math.abs(b-y)<22);n++) y=(y+22)%Math.max(1,innerHeight-24);
+    used.push([x,y]);
+    badge.style.left=Math.max(0,x)+"px";badge.style.top=Math.max(0,y)+"px";
   }
   function showHints(kind) {
     escape(); mode = kind;
@@ -97,12 +100,8 @@
     markers = out.map(({el,left,top}, i) => {
       const badge = add("span", "hint", labels[i]);
       badge.setAttribute("aria-hidden","true");
-      const x = Math.min(innerWidth-36, left+2);
-      let y = Math.min(innerHeight-25, top+2);
-      for (let n=0; n<8 && used.some(([a,b]) => Math.abs(a-x)<36 && Math.abs(b-y)<22); n++) y = (y+22) % Math.max(1,innerHeight-24);
-      used.push([x,y]);
-      badge.style.left = Math.max(0,x) + "px"; badge.style.top = Math.max(0,y) + "px";
-      return {el,badge,label:labels[i]};
+      placeBadge(badge,{left,top},used);
+      return {el,badge,label:labels[i],visible:true};
     });
   }
   function showHelp() {
@@ -120,69 +119,6 @@
     }
     const close = add("button","","Close tutorial (Esc)",guide);
     close.type="button"; close.addEventListener("click",escape);
-  }
-  function showTabPicker() {
-    const previous=document.activeElement;
-    escape();restoreFocus=previous;mode="tabs";overlay();
-    const owner=panel, box=add("section","guide tab-picker");
-    box.setAttribute("role","dialog");box.setAttribute("aria-modal","true");box.setAttribute("aria-label","Switch tabs");
-    add("h2","","Switch tabs",box);
-    const input=add("input","","",box);
-    input.type="search";input.placeholder="Type a tab title or site";input.autocomplete="off";
-    input.setAttribute("role","combobox");input.setAttribute("aria-autocomplete","list");
-    input.setAttribute("aria-label","Search open tabs");input.setAttribute("aria-expanded","true");
-    input.setAttribute("aria-controls","keynav-tab-list");
-    const list=add("div","tab-list","",box);
-    list.id="keynav-tab-list";list.setAttribute("role","listbox");list.setAttribute("aria-label","Open tabs");
-    const status=add("p","","Loading tabs…",box);status.setAttribute("role","status");
-    let tabs=[], matches=[], selected=0, pending=false;
-    function highlight() {
-      for (const [i,row] of Array.from(list.children).entries()) row.setAttribute("aria-selected",String(i===selected));
-      const row=list.children[selected];
-      if (row) {input.setAttribute("aria-activedescendant",row.id);row.scrollIntoView({block:"nearest"});}
-      else input.removeAttribute("aria-activedescendant");
-    }
-    function draw() {
-      matches=K.matchingTabs(tabs,input.value);
-      selected=0;
-      list.replaceChildren();
-      for (const [index,tab] of matches.entries()) {
-        const row=add("div","tab-row","",list);
-        row.id="keynav-tab-"+index;row.setAttribute("role","option");
-        add("div","",tab.title,row);
-        add("div","tab-site",[tab.site,tab.active?"Current tab":""].filter(Boolean).join(" · "),row);
-        row.addEventListener("click", event=>{if (event.isTrusted) choose(index);});
-      }
-      status.textContent=matches.length ? `${matches.length} ${matches.length===1?"tab":"tabs"} · ↑ ↓ to choose · Enter to switch · Esc to close` : "No matching tabs";
-      highlight();
-    }
-    async function choose(index) {
-      const tab=matches[index];
-      if (!tab || pending) return;
-      pending=true;
-      try {
-        const switched=await browser.runtime.sendMessage({type:"keynav-pick-tab",id:tab.id});
-        if (panel!==owner) return;
-        if (switched) dismissMenu();
-        else status.textContent="That tab is no longer available. Press Esc and reopen the search.";
-      } catch {if (panel===owner) status.textContent="Could not switch tabs.";}
-      finally {pending=false;}
-    }
-    pickerInput=draw;
-    pickerKey=event=>{
-      if (!event.isTrusted || event.isComposing) return;
-      if (event.key==="Tab") {consume(event);return;}
-      if (event.key==="ArrowDown" || event.key==="ArrowUp") {
-        consume(event);
-        if (matches.length) {selected=(selected+(event.key==="ArrowDown"?1:-1)+matches.length)%matches.length;highlight();}
-      } else if (event.key==="Enter") {consume(event);if (!event.repeat) choose(selected);}
-    };
-    input.focus({preventScroll:true});
-    browser.runtime.sendMessage({type:"keynav-list-tabs"}).then(found=>{
-      if (panel!==owner) return;
-      if (!Array.isArray(found)) {status.textContent="Could not read the tabs in this window.";return;}
-      tabs=found;draw();
-    }).catch(()=>{if(panel===owner) status.textContent="Could not read the tabs in this window.";});
   }
   function showLinkActions(link) {
     const address = K.webAddress(link?.href);
@@ -258,7 +194,7 @@
   window.addEventListener("keydown", event => {
     if (!event.isTrusted || event.defaultPrevented || event.isComposing || event.keyCode===229) return;
     const key = event.key;
-    if (key === "Escape" && mode) {consume(event); if (mode==="linkMenu" || mode==="tabs") dismissMenu(); else escape();return;}
+    if (key === "Escape" && mode) {consume(event); if (mode==="linkMenu") dismissMenu(); else escape();return;}
     if (event.altKey && event.shiftKey && !event.ctrlKey && !event.metaKey && event.code === "KeyK") {
       if (event.repeat) return;
       consume(event);
@@ -272,25 +208,24 @@
       }).catch(syncState).finally(() => {togglePending=false;});
       return;
     }
-    if (mode==="tabs") {
-      event.stopImmediatePropagation();
-      pickerKey?.(event);
-      return;
-    }
     if (!active || event.altKey || event.ctrlKey || event.metaKey || event.composedPath().some(K.typing)) return;
-    if (mode === "help" || mode === "linkMenu" || mode === "tabs") return;
+    if (mode === "help" || mode === "linkMenu") return;
     if (mode === "links" && key === bindings.linkActions) {
       consume(event); if (!event.repeat) showHints("actionHints");return;
     }
     if (mode==="fields" || mode==="links" || mode==="actionHints") {
       if (event.repeat) return;
+      if (hintScrollMode && (/^[a-z]$/.test(key) || key==="Backspace")) {
+        consume(event);
+        repositionMarkers();
+      }
       if (key === "Backspace") {consume(event);prefix=prefix.slice(0,-1);}
       else if (/^[a-z]$/.test(key)) {consume(event);prefix+=key;}
       else {if (key==="Tab") escape();return;}
-      const valid = markers.filter(({label}) => label.startsWith(prefix));
+      const valid = markers.filter(({label,visible}) => visible && label.startsWith(prefix));
       if (valid.length===1 && valid[0].label===prefix) {if (mode==="actionHints") showLinkActions(valid[0].el); else activate(valid[0].el);return;}
       if (!valid.length) prefix = "";
-      for (const item of markers) item.badge.hidden=!item.label.startsWith(prefix);
+      for (const item of markers) item.badge.hidden=!item.visible || !item.label.startsWith(prefix);
       return;
     }
     const action=Object.keys(bindings).find(name=>bindings[name]===key);
@@ -299,7 +234,13 @@
     consume(event);
     if (action==="hints") showHints("links");
     else if (action==="linkActions") showHints("actionHints");
-    else if (action==="tabSearch") showTabPicker();
+    else if (action==="tabSearch") {
+      if (pickerOpening) return;
+      escape();pickerOpening=true;
+      browser.runtime.sendMessage({type:"keynav-open-picker"}).then(opened=>{
+        if (!opened && active && !mode) notify("Could not open tab search");
+      }).catch(()=>{if (active && !mode) notify("Could not open tab search");}).finally(()=>{pickerOpening=false;});
+    }
     else if (action==="edit") showHints("fields");
     else if (action==="help") showHelp();
     else if (action==="back" || action==="forward") {
@@ -309,18 +250,28 @@
     }
     else {escape();scroll(action,event);}
   },true);
-  for (const name of ["keypress","keyup","beforeinput","input","compositionstart","compositionupdate","compositionend","paste","copy","cut"]) {
-    window.addEventListener(name,event=>{
-      if (mode!=="tabs" || !event.composedPath().includes(panel)) return;
-      event.stopImmediatePropagation();
-      if (name==="input") pickerInput?.();
-    },true);
-  }
   window.addEventListener("click", event => {if(panel && !event.composedPath().includes(panel)) escape();}, true);
+  function repositionMarkers() {
+    const used=[];
+    for (const item of markers) {
+      const rect=targetRect(item.el);
+      item.visible=!!rect;item.badge.style.visibility="";
+      item.badge.hidden=!rect || !item.label.startsWith(prefix);
+      if (rect && !item.badge.hidden) placeBadge(item.badge,rect,used);
+    }
+    hintScrollMode=null;clearTimeout(scrollTimer);
+  }
   function reposition() {
     if (mode!=="fields" && mode!=="links" && mode!=="actionHints") return;
-    cancelAnimationFrame(refresh);
-    refresh=requestAnimationFrame(()=>showHints(mode));
+    if (!hintScrollMode) for (const item of markers) item.badge.style.visibility="hidden";
+    hintScrollMode=mode;
+    clearTimeout(scrollTimer);
+    const owner=panel;
+    scrollTimer=setTimeout(()=>{
+      if (owner!==panel) return;
+      if (prefix) repositionMarkers();
+      else showHints(hintScrollMode);
+    },140);
   }
   window.addEventListener("resize",reposition);
   window.addEventListener("scroll",reposition,true);

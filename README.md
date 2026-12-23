@@ -27,20 +27,24 @@ Open the toolbar button or the extension's preferences to view and rebind the si
 
 For link actions, use **Shift+F** and type a label. Choose **Enter** to open normally, **N** for a background tab without switching away, or **C** to copy its address. **Escape** closes the menu. Link actions apply to ordinary HTTP and HTTPS links.
 
-With Navigator on, **Shift+T** opens a picker for visible tabs in this window. Type to filter, use the arrow keys to choose, and press **Enter** to switch or **Esc** to close. It replaces the preview’s Option-number aliases; Firefox’s native shortcuts are unchanged.
+With Navigator on, **Shift+T** opens an extension-owned window to search visible tabs in the source window. Type to filter, use the arrow keys to choose, and press **Enter** to switch or **Esc** to close. It replaces the preview’s Option-number aliases; Firefox’s native shortcuts are unchanged.
 
 ## Installation
 
-- **Try it locally (Firefox 140+):** clone or download this repository, visit `about:debugging#/runtime/this-firefox`, choose **Load Temporary Add-on**, then select `extension/manifest.json`. Reload already-open web pages after adding it. Firefox removes temporary add-ons on restart.
+- **Try it locally (Firefox desktop 140+):** clone or download this repository, visit `about:debugging#/runtime/this-firefox`, choose **Load Temporary Add-on**, then select `extension/manifest.json`. Reload already-open web pages after adding it. Firefox removes temporary add-ons on restart.
 - **Keep it after restart:** install a Mozilla-signed XPI when available. An unsigned ZIP or public GitHub repository is not a signed add-on. There is no Mozilla Add-ons listing assumed by this README.
 
 ## Permissions and limits
 
-- It runs a content script on HTTP and HTTPS pages to find visible page targets and place hint labels. The permission applies to ordinary sites broadly so it can work without a toolbar click on each one. It uses the tabs permission to read titles and site names of open tabs in the current window when you open the picker. It does not read browsing history or save tab data.
+- It runs a content script on HTTP and HTTPS pages to find visible page targets and place hint labels. The permission applies to ordinary sites broadly so it can work without a toolbar click on each one. It uses the tabs permission to read titles and site names of open tabs in the current window when you open the picker. The picker runs in its own extension window, not in the website. It does not read browsing history, persist tab data, or send it anywhere.
 - Clipboard permission only writes a link address when you choose Copy. It never reads the clipboard.
 - Stores your shortcut choices locally, and the enabled/paused state for the Firefox session. No telemetry, remote dependencies, requests initiated by the extension, recorded keys, or page content storage. Opening a hint that points to a link still navigates normally.
 - It cannot run on Firefox internal pages, Mozilla's restricted pages or the built-in PDF viewer. The initial version does not traverse embedded frames or shadow DOM, or recognize unlabeled controls that expose no standard focus/click semantics. It only hints currently visible targets; it does not index the rest of the page. Some custom sites or OS-level shortcuts may conflict.
 - Browser-native address bar, Tab, and find shortcuts work as usual when overlays are dismissed. Keep the extension paused where site single-key controls are preferable.
+
+## Desktop submission
+
+See [Mozilla reviewer notes](MOZILLA-REVIEW.md). This release is for desktop Firefox; do not select Android when submitting it.
 
 ## Development
 

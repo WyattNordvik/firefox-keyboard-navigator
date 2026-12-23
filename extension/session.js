@@ -13,17 +13,35 @@ async function notifyPages(active) {
 
 browser.runtime.onMessage.addListener((message,sender) => {
   if (sender.id !== browser.runtime.id) return;
-  if (message?.type === "keynav-list-tabs" || message?.type === "keynav-pick-tab") {
+  if (message?.type === "keynav-open-picker") {
     const source=sender.tab;
     if (!Number.isInteger(source?.id) || !Number.isInteger(source.windowId)) return;
     return updates.then(async ()=>{
+      if (!(await readActive())) return false;
+      const tab=await browser.tabs.get(source.id);
+      if (!tab.active || tab.windowId!==source.windowId) return false;
+      const url=new URL(browser.runtime.getURL("picker.html"));
+      url.searchParams.set("source",String(tab.id));
+      await browser.windows.create({url:url.href,type:"popup",width:630,height:530,incognito:tab.incognito===true});
+      return true;
+    }).catch(()=>false);
+  }
+  if (message?.type === "keynav-list-tabs" || message?.type === "keynav-pick-tab") {
+    const page=typeof sender.url==="string" ? new URL(sender.url) : null;
+    const isPicker=page && page.href.split(/[?#]/,1)[0]===browser.runtime.getURL("picker.html");
+    const sourceId=isPicker && page.searchParams.get("source");
+    if (!/^[0-9]+$/.test(sourceId || "") || !Number.isInteger(sender.tab?.windowId)) return;
+    return updates.then(async ()=>{
       if (!(await readActive())) return null;
+      const [source,picker]=await Promise.all([browser.tabs.get(Number(sourceId)),browser.windows.get(sender.tab.windowId)]);
+      if (source.incognito!==picker.incognito || picker.type!=="popup" || source.windowId===picker.id) return null;
       const tabs=(await browser.tabs.query({windowId:source.windowId,hidden:false})).sort((a,b)=>a.index-b.index);
-      if (!tabs.some(tab=>tab.id===source.id && tab.active)) return null;
-      if (message.type === "keynav-pick-tab") {
+      if (message.type==="keynav-pick-tab") {
         const target=tabs.find(tab=>tab.id===message.id);
         if (!target) return false;
-        if (source.id!==target.id) await browser.tabs.update(target.id,{active:true});
+        await browser.tabs.update(target.id,{active:true});
+        await browser.windows.update(target.windowId,{focused:true});
+        await browser.windows.remove(picker.id);
         return true;
       }
       return tabs.map(tab=>{

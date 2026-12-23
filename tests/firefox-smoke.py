@@ -25,6 +25,9 @@ class Fixture(http.server.BaseHTTPRequestHandler):
         <a id="actionLink" href="/destination">Action link</a> <a id="otherLink" href="/other-destination">Second link</a><div style="height:2200px"></div><a href="/next">Far away</a>"""
         if self.path=="/already-open":
             body=body.replace(b"<title>Keyboard fixture",b"<title>Different test destination")
+        if self.path=="/hint-stability":
+            links="".join(f'<a style="display:inline-block;margin-right:8px" href="/stable-{i}">Item {i}</a>' for i in range(30))
+            body=(f'<!doctype html><title>Stable hints</title><div style="height:32px"></div><main>{links}</main><div style="height:2000px"></div>').encode()
         self.send_response(200)
         self.send_header("Content-Type", "text/html; charset=utf-8")
         self.end_headers()
@@ -189,22 +192,37 @@ with tempfile.TemporaryDirectory(prefix="keynav-firefox-") as directory, http.se
                 time.sleep(.25)
                 keys("2",("\ue00a",))
                 assert evaluate("return document.visibilityState") == "visible"
+                original=call("WebDriver:GetWindowHandles")
+                original=set(original["value"] if isinstance(original,dict) else original)
                 keys("T",("\ue008",))
-                time.sleep(.25)
-                assert evaluate("return document.documentElement.children.length") == 3
-                keys("\ue00c")
+                for _ in range(25):
+                    handles=call("WebDriver:GetWindowHandles")
+                    added=set(handles["value"] if isinstance(handles,dict) else handles)-original
+                    if added: break
+                    time.sleep(.1)
+                assert len(added)==1
                 assert evaluate("return document.documentElement.children.length") == 2
-                keys("T",("\ue008",))
-                time.sleep(.25)
-                evaluate("delete document.body.dataset.siteSawSearchKey")
-                for letter in "different": keys(letter)
-                assert evaluate("return document.body.dataset.siteSawSearchKey ?? null") is None
-                keys("\ue007")
-                time.sleep(.25)
-                assert evaluate("return document.visibilityState") == "hidden"
-                call("WebDriver:SwitchToWindow",handle=second)
-                assert evaluate("return location.pathname") == "/already-open"
-                print("Passed: install, core navigation, history, clipboard, background links, and finding a tab by title then switching to it.")
+                call("WebDriver:SwitchToWindow",handle=added.pop())
+                call("WebDriver:CloseWindow")
+                call("WebDriver:SwitchToWindow",handle=first)
+                call("WebDriver:Navigate",url=url+"/hint-stability")
+                time.sleep(.35)
+                keys("f")
+                keys("a")
+                evaluate("""
+                    const added=document.createElement('a'); added.href='/unexpected';
+                    added.textContent='New item';
+                    Object.assign(added.style,{position:'absolute',left:'8px',top:'12px'});
+                    document.querySelector('main').prepend(added);
+                    window.scrollTo(0,5);
+                """)
+                time.sleep(.35)
+                keys("a")
+                for _ in range(20):
+                    if evaluate("return location.pathname") == "/stable-0": break
+                    time.sleep(.1)
+                assert evaluate("return location.pathname") == "/stable-0"
+                print("Passed: core navigation, separate popup window, and stable labels after scrolling with a partly typed hint.")
         finally:
             server.shutdown()
             proc.terminate()

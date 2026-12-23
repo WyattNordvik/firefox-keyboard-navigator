@@ -1,0 +1,11 @@
+html{color-scheme:light dark;font:15px system-ui}
+body{margin:0}
+main{padding:16px}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px}
+h1{font-size:1.35rem;margin:0 0 10px}
+button,input{font:inherit}
+#query{box-sizing:border-box;width:100%;padding:8px}
+#results{max-height:54vh;overflow:auto;margin:8px 0}
+.tab-row{padding:8px;border-radius:5px;cursor:pointer;overflow-wrap:anywhere}
+.tab-row[aria-selected="true"]{background:Highlight;color:HighlightText}
+.tab-site{font-size:.8rem}
