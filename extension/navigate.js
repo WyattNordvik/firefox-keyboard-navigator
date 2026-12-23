@@ -2,14 +2,20 @@
   "use strict";
   const K = globalThis.KeyNav;
   let bindings = {...K.defaults}, panel, shadow, mode, prefix = "", markers = [], refresh;
-  let active = false, stateChanged = false;
-  function reloadTabState() {
+  let active = false, stateRevision = 0, togglePending = false;
+  function syncState() {
+    const revision = ++stateRevision;
     browser.runtime.sendMessage({type:"keynav-state"}).then(enabled => {
-      if (!stateChanged) active = enabled === true;
+      if (revision === stateRevision) setActive(enabled);
     }).catch(() => {});
   }
-  reloadTabState();
-  window.addEventListener("pageshow", event => {if(event.persisted) {stateChanged=false;reloadTabState();}});
+  browser.runtime.onMessage.addListener((message,sender) => {
+    if (sender.id !== browser.runtime.id || message?.type !== "keynav-changed") return;
+    stateRevision++;
+    setActive(message.active);
+  });
+  syncState();
+  window.addEventListener("pageshow", event => {if (event.persisted) syncState();});
   browser.storage.local.get("bindings").then(({bindings: saved}) => {bindings = K.load(saved);}).catch(() => {});
   browser.storage.onChanged.addListener((changes, area) => {
     if (area === "local" && changes.bindings) bindings = K.load(changes.bindings.newValue);
@@ -17,6 +23,10 @@
   const fields = 'textarea, input:not([type]), input:is([type="text"],[type="search"],[type="url"],[type="email"],[type="tel"],[type="number"]), [role="textbox"], [contenteditable="true"], [contenteditable=""]';
   const controls = 'a[href], button, input:not([type="hidden"]), select, textarea, summary, [role="button"], [role="link"], [role="menuitem"], [role="tab"], [tabindex]:not([tabindex="-1"])';
   const escape = () => {panel?.remove(); panel = shadow = mode = null; prefix = ""; markers = []; cancelAnimationFrame(refresh);};
+  function setActive(enabled) {
+    active = enabled === true;
+    if (!active) escape();
+  }
   function add(tag, className, message, mount = shadow) {
     const el = document.createElement(tag);
     if (className) el.className = className;
@@ -85,7 +95,7 @@
     guide.setAttribute("role","dialog");
     guide.setAttribute("aria-label","Keyboard Navigator quick start");
     add("h2","","Keyboard Navigator",guide);
-    add("p","",`Press ${bindings.hints}, then type the yellow label next to what you want. Scroll and use ${bindings.hints} again to see farther down. Escape closes any overlay. Press Alt+Shift+K to pause or resume on this tab.`,guide);
+    add("p","",`Press ${bindings.hints}, then type the yellow label next to what you want. Scroll and use ${bindings.hints} again to see farther down. Escape closes any overlay. Press Alt+Shift+K to pause or resume across tabs.`,guide);
     add("p","","Try it on YouTube: scroll to the video you want, then hint it directly. Inside a text field, your normal typing takes over.",guide);
     const list = add("dl","","",guide);
     for (const [name,[,description]] of Object.entries(K.actions)) {
@@ -127,11 +137,15 @@
     if (key === "Escape" && mode) {consume(event); escape();return;}
     if (event.altKey && event.shiftKey && !event.ctrlKey && !event.metaKey && event.code === "KeyK") {
       if (event.repeat) return;
-      consume(event);escape();active=!active;stateChanged=true;
-      browser.runtime.sendMessage({type:"keynav-set",enabled:active}).catch(()=>{});
-      overlay();mode="notice";
-      add("div","notice",active?`Navigator on · ${bindings.help} for shortcuts`:"Navigator paused").setAttribute("role","status");
-      const notice=panel;setTimeout(() => {if(panel===notice) escape();},1500);
+      consume(event);
+      if (togglePending) return;
+      togglePending=true;
+      escape();
+      browser.runtime.sendMessage({type:"keynav-toggle"}).then(() => {
+        overlay();mode="notice";
+        add("div","notice",active?`Navigator on across tabs · ${bindings.help} for shortcuts`:"Navigator paused across tabs").setAttribute("role","status");
+        const notice=panel;setTimeout(() => {if(panel===notice) escape();},1500);
+      }).catch(syncState).finally(() => {togglePending=false;});
       return;
     }
     if (!active || event.altKey || event.ctrlKey || event.metaKey || event.composedPath().some(K.typing)) return;
@@ -164,5 +178,5 @@
   }
   window.addEventListener("resize",reposition);
   window.addEventListener("scroll",reposition,true);
-  window.addEventListener("pagehide",()=>{escape();active=false;});
+  window.addEventListener("pagehide",()=>{escape();active=false;stateRevision++;});
 })();

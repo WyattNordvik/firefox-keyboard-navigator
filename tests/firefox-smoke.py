@@ -91,10 +91,16 @@ with tempfile.TemporaryDirectory(prefix="keynav-firefox-") as directory, http.se
                 received=call("Addon:Install",path=str(base/"keynav.xpi"),temporary=True)
                 print("Temporary install:",received,flush=True)
                 call("WebDriver:Navigate",url=url)
+                first=call("WebDriver:GetWindowHandle")["value"]
+                second=call("WebDriver:NewWindow",type="tab")["handle"]
+                call("WebDriver:SwitchToWindow",handle=second)
+                call("WebDriver:Navigate",url=url+"/already-open")
+                call("WebDriver:SwitchToWindow",handle=first)
                 time.sleep(.4)
                 keys("f")
                 assert evaluate("return document.documentElement.children.length") == 2
                 keys("K",("\ue00a","\ue008"))
+                time.sleep(.2)
                 assert evaluate("return document.documentElement.children.length") == 3
                 keys("f")
                 keys("a")
@@ -116,7 +122,23 @@ with tempfile.TemporaryDirectory(prefix="keynav-firefox-") as directory, http.se
                 time.sleep(.4)
                 keys("f")
                 assert evaluate("return document.documentElement.children.length") == 3
-                print("Passed: install, paused default, hints & activation, text entry, scroll, guide & Escape, same-tab navigation.")
+                call("WebDriver:SwitchToWindow",handle=second)
+                keys("f")
+                assert evaluate("return document.documentElement.children.length") == 3
+                third=call("WebDriver:NewWindow",type="tab")["handle"]
+                call("WebDriver:SwitchToWindow",handle=third)
+                call("WebDriver:Navigate",url=url+"/new-tab")
+                time.sleep(.4)
+                keys("f")
+                assert evaluate("return document.documentElement.children.length") == 3
+                keys("K",("\ue00a","\ue008"))
+                time.sleep(.2)
+                for handle in (first,second):
+                    call("WebDriver:SwitchToWindow",handle=handle)
+                    assert evaluate("return document.documentElement.children.length") == 2
+                    keys("f")
+                    assert evaluate("return document.documentElement.children.length") == 2
+                print("Passed: paused default, hints, text entry, scroll, guide, navigation, global on/off in existing and new tabs.")
         finally:
             server.shutdown()
             proc.terminate()

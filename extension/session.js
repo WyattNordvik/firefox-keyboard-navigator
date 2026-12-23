@@ -1,9 +1,26 @@
 "use strict";
+const readActive = () => browser.storage.session.get("active").then(state => state.active === true);
+let updates = Promise.resolve();
+
+async function notifyPages(active) {
+  const message = {type:"keynav-changed", active};
+  const tabs = await browser.tabs.query({});
+  await Promise.allSettled([
+    browser.runtime.sendMessage(message),
+    ...tabs.filter(tab => Number.isInteger(tab.id)).map(tab => browser.tabs.sendMessage(tab.id,message))
+  ]);
+}
+
 browser.runtime.onMessage.addListener((message,sender) => {
-  const id=sender.tab?.id;
-  if (!Number.isInteger(id) || (message?.type !== "keynav-state" && message?.type !== "keynav-set")) return;
-  const key = "tab-"+id;
-  if (message.type === "keynav-set") return browser.storage.session.set({[key]:message.enabled===true});
-  return browser.storage.session.get(key).then(result=>result[key]===true);
+  if (sender.id !== browser.runtime.id) return;
+  if (message?.type === "keynav-state") return updates.then(readActive);
+  if (message?.type !== "keynav-toggle") return;
+  const next = updates.then(async () => {
+    const active = !(await readActive());
+    await browser.storage.session.set({active});
+    await notifyPages(active);
+    return active;
+  });
+  updates = next.catch(() => {});
+  return next;
 });
-browser.tabs.onRemoved.addListener(id=>{browser.storage.session.remove("tab-"+id).catch(()=>{});});
