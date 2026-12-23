@@ -1,7 +1,7 @@
 (() => {
   "use strict";
   const K = globalThis.KeyNav;
-  let bindings = {...K.defaults}, panel, shadow, mode, prefix = "", markers = [], refresh;
+  let bindings = {...K.defaults}, panel, shadow, mode, prefix = "", markers = [], refresh, restoreFocus;
   let active = false, stateRevision = 0, togglePending = false;
   function syncState() {
     const revision = ++stateRevision;
@@ -22,10 +22,20 @@
   });
   const fields = 'textarea, input:not([type]), input:is([type="text"],[type="search"],[type="url"],[type="email"],[type="tel"],[type="number"]), [role="textbox"], [contenteditable="true"], [contenteditable=""]';
   const controls = 'a[href], button, input:not([type="hidden"]), select, textarea, summary, [role="button"], [role="link"], [role="menuitem"], [role="tab"], [tabindex]:not([tabindex="-1"])';
-  const escape = () => {panel?.remove(); panel = shadow = mode = null; prefix = ""; markers = []; cancelAnimationFrame(refresh);};
+  const escape = () => {panel?.remove(); panel = shadow = mode = null; prefix = ""; markers = []; restoreFocus=null; cancelAnimationFrame(refresh);};
   function setActive(enabled) {
     active = enabled === true;
     if (!active) escape();
+  }
+  function dismissMenu() {
+    const target=restoreFocus;
+    escape();
+    if (target?.isConnected) target.focus({preventScroll:true});
+  }
+  function notify(message) {
+    escape();overlay();mode="notice";
+    add("div","notice",message).setAttribute("role","status");
+    const notice=panel;setTimeout(() => {if (panel===notice) escape();},1500);
   }
   function add(tag, className, message, mount = shadow) {
     const el = document.createElement(tag);
@@ -64,7 +74,8 @@
   function showHints(kind) {
     escape(); mode = kind;
     const out = [];
-    for (const el of document.querySelectorAll(kind === "fields" ? fields : controls)) {
+    for (const el of document.querySelectorAll(kind === "fields" ? fields : kind === "actionHints" ? "a[href]" : controls)) {
+      if (kind === "actionHints" && !K.webAddress(el.href)) continue;
       if (el.matches('input[type="password"], input[type="file"], input[type="hidden"]')) continue;
       const r = targetRect(el);
       if (!r) continue;
@@ -96,6 +107,7 @@
     guide.setAttribute("aria-label","Keyboard Navigator quick start");
     add("h2","","Keyboard Navigator",guide);
     add("p","",`Press ${bindings.hints}, then type the yellow label next to what you want. Scroll and use ${bindings.hints} again to see farther down. Escape closes any overlay. Press Alt+Shift+K to pause or resume across tabs.`,guide);
+    add("p","",`Press ${bindings.linkActions} for link actions. Use a yellow label, or focus a link first. Then Enter opens it, N opens a new tab, and C copies the address.`,guide);
     add("p","","Try it on YouTube: scroll to the video you want, then hint it directly. Inside a text field, your normal typing takes over.",guide);
     const list = add("dl","","",guide);
     for (const [name,[,description]] of Object.entries(K.actions)) {
@@ -103,6 +115,49 @@
     }
     const close = add("button","","Close tutorial (Esc)",guide);
     close.type="button"; close.addEventListener("click",escape);
+  }
+  function showLinkActions(link) {
+    const address = K.webAddress(link?.href);
+    if (!address || !targetRect(link)) return;
+    escape();
+    restoreFocus=link;
+    mode="linkMenu";overlay();
+    const box=add("section","guide");
+    box.setAttribute("role","dialog");
+    box.setAttribute("aria-label","Link actions");
+    box.setAttribute("aria-modal","true");
+    add("h2","","Link actions",box);
+    add("p","",link.textContent?.trim().slice(0,120) || new URL(address).hostname,box);
+    const activateChoice = action => {
+      if (action === "same") {activate(link);return;}
+      dismissMenu();
+      if (action === "new") {
+        const opener = document.createElement("a");
+        opener.href=address;opener.target="_blank";opener.rel="noopener noreferrer";opener.click();
+      } else if (action === "copy") {
+        browser.runtime.sendMessage({type:"keynav-copy",address}).then(copied=>{
+          if (active && !mode) notify(copied ? "Link copied" : "Could not copy the link");
+        }).catch(() => {if (active && !mode) notify("Could not copy the link");});
+      }
+    };
+    for (const [action,label] of [["same","Open link (Enter)"],["new","Open in new tab (N)"],["copy","Copy link address (C)"],["cancel","Cancel (Esc)"]]) {
+      const row=add("p","","",box), button=add("button","",label,row);
+      button.type="button";
+      button.addEventListener("click",()=>action === "cancel" ? dismissMenu() : activateChoice(action));
+    }
+    box.querySelector("button").focus({preventScroll:true});
+    box.addEventListener("keydown", event => {
+      if (!event.isTrusted || event.altKey || event.metaKey || event.ctrlKey) return;
+      if (event.key==="Tab") {
+        consume(event);
+        const buttons=[...box.querySelectorAll("button")], index=buttons.indexOf(shadow.activeElement);
+        buttons[(index+(event.shiftKey?-1:1)+buttons.length)%buttons.length].focus();
+        return;
+      }
+      if (event.shiftKey) return;
+      const action = {"n":"new","c":"copy"}[event.key];
+      if (action) {consume(event);if (!event.repeat) activateChoice(action);}
+    });
   }
   function activate(el) {
     escape();
@@ -134,7 +189,7 @@
   window.addEventListener("keydown", event => {
     if (!event.isTrusted || event.defaultPrevented || event.isComposing || event.keyCode===229) return;
     const key = event.key;
-    if (key === "Escape" && mode) {consume(event); escape();return;}
+    if (key === "Escape" && mode) {consume(event); if (mode==="linkMenu") dismissMenu(); else escape();return;}
     if (event.altKey && event.shiftKey && !event.ctrlKey && !event.metaKey && event.code === "KeyK") {
       if (event.repeat) return;
       consume(event);
@@ -149,30 +204,43 @@
       return;
     }
     if (!active || event.altKey || event.ctrlKey || event.metaKey || event.composedPath().some(K.typing)) return;
-    if (mode === "help") return;
-    if (mode==="fields" || mode==="links") {
+    if (mode === "help" || mode === "linkMenu") return;
+    if (mode === "links" && key === bindings.linkActions) {
+      consume(event); if (!event.repeat) showHints("actionHints");return;
+    }
+    if (mode==="fields" || mode==="links" || mode==="actionHints") {
       if (event.repeat) return;
       if (key === "Backspace") {consume(event);prefix=prefix.slice(0,-1);}
       else if (/^[a-z]$/.test(key)) {consume(event);prefix+=key;}
       else {if (key==="Tab") escape();return;}
       const valid = markers.filter(({label}) => label.startsWith(prefix));
-      if (valid.length===1 && valid[0].label===prefix) {activate(valid[0].el);return;}
+      if (valid.length===1 && valid[0].label===prefix) {if (mode==="actionHints") showLinkActions(valid[0].el); else activate(valid[0].el);return;}
       if (!valid.length) prefix = "";
       for (const item of markers) item.badge.hidden=!item.label.startsWith(prefix);
       return;
     }
     const action=Object.keys(bindings).find(name=>bindings[name]===key);
     if (!action) return;
-    if (event.repeat && ["hints","edit","help","top","bottom"].includes(action)) return;
+    if (event.repeat && ["hints","linkActions","back","forward","edit","help","top","bottom"].includes(action)) return;
     consume(event);
     if (action==="hints") showHints("links");
+    else if (action==="linkActions") {
+      const link=document.activeElement?.closest?.("a[href]");
+      if (link && targetRect(link) && K.webAddress(link.href)) showLinkActions(link);
+      else showHints("actionHints");
+    }
     else if (action==="edit") showHints("fields");
     else if (action==="help") showHelp();
+    else if (action==="back" || action==="forward") {
+      escape();
+      if (action==="back") window.history.back();
+      else window.history.forward();
+    }
     else {escape();scroll(action,event);}
   },true);
   window.addEventListener("click", event => {if(panel && !event.composedPath().includes(panel)) escape();}, true);
   function reposition() {
-    if (mode!=="fields" && mode!=="links") return;
+    if (mode!=="fields" && mode!=="links" && mode!=="actionHints") return;
     cancelAnimationFrame(refresh);
     refresh=requestAnimationFrame(()=>showHints(mode));
   }

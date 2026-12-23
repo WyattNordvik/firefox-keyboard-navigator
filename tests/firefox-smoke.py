@@ -3,6 +3,7 @@ import contextlib
 import http.server
 import json
 import os
+import platform
 from pathlib import Path
 import shutil
 import socket
@@ -20,7 +21,7 @@ class Fixture(http.server.BaseHTTPRequestHandler):
         body = b"""<!doctype html><title>Keyboard fixture</title><h1>Test targets</h1>
         <button id="sample">Sample</button><input id="field" type="text">
         <script>sample.addEventListener('click',()=>document.body.dataset.clicked='yes')</script>
-        <div style="height:2200px"></div><a href="/next">Far away</a>"""
+        <a id="actionLink" href="/destination">Action link</a><div style="height:2200px"></div><a href="/next">Far away</a>"""
         self.send_response(200)
         self.send_header("Content-Type", "text/html; charset=utf-8")
         self.end_headers()
@@ -118,10 +119,45 @@ with tempfile.TemporaryDirectory(prefix="keynav-firefox-") as directory, http.se
                 assert evaluate("return document.documentElement.children.length") == 3
                 keys("\ue00c")
                 assert evaluate("return document.documentElement.children.length") == 2
+                evaluate("document.querySelector('#actionLink').focus()")
+                keys("F",("\ue008",))
+                assert evaluate("return document.documentElement.children.length") == 3
+                keys("c")
+                time.sleep(.3)
+                assert evaluate("return document.documentElement.children.length") == 3
+                keys("\ue00c")
+                evaluate("const field=document.querySelector('#field'); field.value=''; field.focus()")
+                paste_modifier = "\ue03d" if platform.system() == "Darwin" else "\ue009"
+                keys("v",(paste_modifier,))
+                assert evaluate("return document.querySelector('#field').value") == url+"/destination"
+                evaluate("document.activeElement.blur()")
+                keys("F",("\ue008",))
+                keys("a")
+                keys("n")
+                time.sleep(.3)
+                handles=call("WebDriver:GetWindowHandles")
+                handles=handles["value"] if isinstance(handles,dict) else handles
+                new_handle=next(handle for handle in handles if handle not in (first,second))
+                call("WebDriver:SwitchToWindow",handle=new_handle)
+                assert evaluate("return location.pathname") == "/destination"
+                call("WebDriver:CloseWindow")
+                call("WebDriver:SwitchToWindow",handle=first)
                 call("WebDriver:Navigate",url=url+"/next")
                 time.sleep(.4)
                 keys("f")
                 assert evaluate("return document.documentElement.children.length") == 3
+                keys("\ue00c")
+                keys("H",("\ue008",))
+                for _ in range(20):
+                    if evaluate("return location.pathname") == "/": break
+                    time.sleep(.1)
+                assert evaluate("return location.pathname") == "/"
+                time.sleep(.3)
+                keys("L",("\ue008",))
+                for _ in range(20):
+                    if evaluate("return location.pathname") == "/next": break
+                    time.sleep(.1)
+                assert evaluate("return location.pathname") == "/next"
                 call("WebDriver:SwitchToWindow",handle=second)
                 keys("f")
                 assert evaluate("return document.documentElement.children.length") == 3
@@ -138,7 +174,7 @@ with tempfile.TemporaryDirectory(prefix="keynav-firefox-") as directory, http.se
                     assert evaluate("return document.documentElement.children.length") == 2
                     keys("f")
                     assert evaluate("return document.documentElement.children.length") == 2
-                print("Passed: paused default, hints, text entry, scroll, guide, navigation, global on/off in existing and new tabs.")
+                print("Passed: paused default, hints, text entry, scroll, guide, navigation, global on/off in existing and new tabs, link menu, copied URL, new-tab action, and back/forward history.")
         finally:
             server.shutdown()
             proc.terminate()

@@ -2,6 +2,9 @@
   "use strict";
   const actions = {
     hints: ["f", "Show visible link and control hints"],
+    linkActions: ["F", "Show link actions"],
+    back: ["H", "Go back in this tab"],
+    forward: ["L", "Go forward in this tab"],
     next: ["j", "Scroll down"],
     prev: ["k", "Scroll up"],
     pageNext: ["d", "Scroll down one screen"],
@@ -20,7 +23,24 @@
     const keys = Object.keys(actions).map(name => normalize(candidate?.[name]));
     return keys.every(Boolean) && new Set(keys).size === keys.length;
   };
-  const load = candidate => valid(candidate) ? Object.fromEntries(Object.keys(actions).map(name => [name, normalize(candidate[name])])) : {...defaults};
+  function load(candidate) {
+    if (candidate && typeof candidate === "object") {
+      candidate = {...candidate};
+      const used = new Set(Object.keys(actions).map(name => normalize(candidate[name])));
+      for (const name of ["linkActions","back","forward"]) {
+        if (Object.hasOwn(candidate,name)) continue;
+        const key = [defaults[name], ..."ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789?;.,"].find(value => !used.has(value));
+        candidate[name]=key;used.add(key);
+      }
+    }
+    return valid(candidate) ? Object.fromEntries(Object.keys(actions).map(name => [name, normalize(candidate[name])])) : {...defaults};
+  }
+  function webAddress(value) {
+    try {
+      const url = new URL(value);
+      return (url.protocol === "https:" || url.protocol === "http:") && !url.username && !url.password ? url.href : null;
+    } catch {return null;}
+  }
   const alphabet = "asdfghjklqwertyuiopzxcvbnm";
   function labels(count) {
     if (!Number.isSafeInteger(count) || count <= 0) return [];
@@ -36,6 +56,6 @@
     });
   }
   const typing = element => !!element?.closest?.('input, textarea, select, [role="textbox"], [role="combobox"], [contenteditable]:not([contenteditable="false"])') || !!element?.isContentEditable;
-  globalThis.KeyNav = {actions, defaults, normalize, valid, load, labels, typing};
+  globalThis.KeyNav = {actions, defaults, normalize, valid, load, labels, typing, webAddress};
   if (typeof module !== "undefined") module.exports = globalThis.KeyNav;
 })();

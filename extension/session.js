@@ -13,6 +13,11 @@ async function notifyPages(active) {
 
 browser.runtime.onMessage.addListener((message,sender) => {
   if (sender.id !== browser.runtime.id) return;
+  if (message?.type === "keynav-copy") {
+    const address = typeof message.address === "string" && KeyNav.webAddress(message.address);
+    if (!address) return Promise.resolve(false);
+    return navigator.clipboard.writeText(address).then(() => true, () => false);
+  }
   if (message?.type === "keynav-state") return updates.then(readActive);
   if (message?.type !== "keynav-toggle") return;
   const next = updates.then(async () => {

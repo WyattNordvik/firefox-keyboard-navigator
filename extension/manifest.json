@@ -1,10 +1,11 @@
 {
   "manifest_version": 3,
   "name": "Firefox Keyboard Navigator",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Follow visible link hints, scroll and jump through pages, and learn or rebind your keys.",
   "permissions": [
-    "storage"
+    "storage",
+    "clipboardWrite"
   ],
   "action": {
     "default_title": "Keyboard Navigator shortcuts",
@@ -40,6 +41,7 @@
   },
   "background": {
     "scripts": [
+      "keys.js",
       "session.js"
     ]
   }

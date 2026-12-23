@@ -13,6 +13,8 @@ Skip the parade of Tab presses. Show letter hints on the links and controls alre
 |---|---|
 | Alt+Shift+K | Toggle navigation across open and new web tabs |
 | f | Show visible link and control hints |
+| Shift+F | Show link action hints or actions for the focused link |
+| Shift+H / Shift+L | Go back / forward in the current tab |
 | j / k | Scroll down / up |
 | d / u | Scroll down / up a screen |
 | g / Shift+g | Top / bottom |
@@ -22,6 +24,8 @@ Skip the parade of Tab presses. Show letter hints on the links and controls alre
 
 Open the toolbar button or the extension's preferences to view and rebind the single-key commands or open an interactive practice page. Capital letters use Shift. The global toggle and Escape are fixed. Normal typing in editable fields is unaffected. The extension skips Ctrl, Command, and Alt shortcuts, except for its own toggle. Pause to return single keys to the site (e.g. YouTube's native **K** for play/pause).
 
+For link actions, use **Shift+F** and type a label (or focus a link first). Choose **Enter** to open normally, **N** for a new tab, or **C** to copy its address. **Escape** closes the menu. Link actions apply to ordinary HTTP and HTTPS links.
+
 ## Installation
 
 - **Try it locally (Firefox 140+):** clone or download this repository, visit `about:debugging#/runtime/this-firefox`, choose **Load Temporary Add-on**, then select `extension/manifest.json`. Reload already-open web pages after adding it. Firefox removes temporary add-ons on restart.
@@ -30,6 +34,7 @@ Open the toolbar button or the extension's preferences to view and rebind the si
 ## Permissions and limits
 
 - It runs a content script on HTTP and HTTPS pages to find visible page targets and place hint labels. The permission applies to ordinary sites broadly so it can work without a toolbar click on each one. It does not request tab history or access to all tab metadata.
+- Clipboard permission only writes a link address when you choose Copy. It never reads the clipboard.
 - Stores your shortcut choices locally, and the enabled/paused state for the Firefox session. No telemetry, remote dependencies, requests initiated by the extension, recorded keys, or page content storage. Opening a hint that points to a link still navigates normally.
 - It cannot run on Firefox internal pages, Mozilla's restricted pages or the built-in PDF viewer. The initial version does not traverse embedded frames or shadow DOM, or recognize unlabeled controls that expose no standard focus/click semantics. It only hints currently visible targets; it does not index the rest of the page. Some custom sites or OS-level shortcuts may conflict.
 - Browser-native address bar, Tab, and find shortcuts work as usual when overlays are dismissed. Keep the extension paused where site single-key controls are preferable.
