@@ -107,7 +107,7 @@
     guide.setAttribute("aria-label","Keyboard Navigator quick start");
     add("h2","","Keyboard Navigator",guide);
     add("p","",`Press ${bindings.hints}, then type the yellow label next to what you want. Scroll and use ${bindings.hints} again to see farther down. Escape closes any overlay. Press Alt+Shift+K to pause or resume across tabs.`,guide);
-    add("p","",`Press ${bindings.linkActions} for link actions. Type a yellow label to choose a link. Then Enter opens it, N opens a new tab, and C copies the address.`,guide);
+    add("p","",`Press ${bindings.linkActions} for link actions. Type a yellow label to choose a link. Then Enter opens it, N opens a background tab, and C copies the address.`,guide);
     add("p","","Try it on YouTube: scroll to the video you want, then hint it directly. Inside a text field, your normal typing takes over.",guide);
     const list = add("dl","","",guide);
     for (const [name,[,description]] of Object.entries(K.actions)) {
@@ -132,15 +132,16 @@
       if (action === "same") {activate(link);return;}
       dismissMenu();
       if (action === "new") {
-        const opener = document.createElement("a");
-        opener.href=address;opener.target="_blank";opener.rel="noopener noreferrer";opener.click();
+        browser.runtime.sendMessage({type:"keynav-open-background",address}).then(opened=>{
+          if (active && !mode) notify(opened ? "Opened in a background tab" : "Could not open a new tab");
+        }).catch(() => {if (active && !mode) notify("Could not open a new tab");});
       } else if (action === "copy") {
         browser.runtime.sendMessage({type:"keynav-copy",address}).then(copied=>{
           if (active && !mode) notify(copied ? "Link copied" : "Could not copy the link");
         }).catch(() => {if (active && !mode) notify("Could not copy the link");});
       }
     };
-    for (const [action,label] of [["same","Open link (Enter)"],["new","Open in new tab (N)"],["copy","Copy link address (C)"],["cancel","Cancel (Esc)"]]) {
+    for (const [action,label] of [["same","Open link (Enter)"],["new","Open in background tab (N)"],["copy","Copy link address (C)"],["cancel","Cancel (Esc)"]]) {
       const row=add("p","","",box), button=add("button","",label,row);
       button.type="button";
       button.addEventListener("click",()=>action === "cancel" ? dismissMenu() : activateChoice(action));

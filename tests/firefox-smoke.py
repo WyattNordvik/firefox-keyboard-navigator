@@ -140,6 +140,8 @@ with tempfile.TemporaryDirectory(prefix="keynav-firefox-") as directory, http.se
                 keys("a")
                 keys("n")
                 time.sleep(.3)
+                assert evaluate("return document.visibilityState") == "visible"
+                assert evaluate("return location.pathname") == "/"
                 handles=call("WebDriver:GetWindowHandles")
                 handles=handles["value"] if isinstance(handles,dict) else handles
                 new_handle=next(handle for handle in handles if handle not in (first,second))
@@ -179,7 +181,7 @@ with tempfile.TemporaryDirectory(prefix="keynav-firefox-") as directory, http.se
                     assert evaluate("return document.documentElement.children.length") == 2
                     keys("f")
                     assert evaluate("return document.documentElement.children.length") == 2
-                print("Passed: paused default, hints, text entry, scroll, guide, navigation, global on/off in existing and new tabs, link menu, Escape and selecting a different link, copied URL, new-tab action, and back/forward history.")
+                print("Passed: paused default, hints, text entry, scroll, guide, navigation, global on/off in existing and new tabs, link menu, Escape and selecting a different link, copied URL, background-tab action without switching, and back/forward history.")
         finally:
             server.shutdown()
             proc.terminate()

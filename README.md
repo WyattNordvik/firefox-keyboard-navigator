@@ -24,7 +24,7 @@ Skip the parade of Tab presses. Show letter hints on the links and controls alre
 
 Open the toolbar button or the extension's preferences to view and rebind the single-key commands or open an interactive practice page. Capital letters use Shift. The global toggle and Escape are fixed. Normal typing in editable fields is unaffected. The extension skips Ctrl, Command, and Alt shortcuts, except for its own toggle. Pause to return single keys to the site (e.g. YouTube's native **K** for play/pause).
 
-For link actions, use **Shift+F** and type a label. Choose **Enter** to open normally, **N** for a new tab, or **C** to copy its address. **Escape** closes the menu. Link actions apply to ordinary HTTP and HTTPS links.
+For link actions, use **Shift+F** and type a label. Choose **Enter** to open normally, **N** for a background tab without switching away, or **C** to copy its address. **Escape** closes the menu. Link actions apply to ordinary HTTP and HTTPS links.
 
 ## Installation
 

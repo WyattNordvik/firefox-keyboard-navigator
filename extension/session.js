@@ -13,6 +13,13 @@ async function notifyPages(active) {
 
 browser.runtime.onMessage.addListener((message,sender) => {
   if (sender.id !== browser.runtime.id) return;
+  if (message?.type === "keynav-open-background") {
+    const url = typeof message.address === "string" && KeyNav.webAddress(message.address);
+    const source = sender.tab;
+    if (!url || !Number.isInteger(source?.id) || !Number.isInteger(source.windowId)) return Promise.resolve(false);
+    return browser.tabs.create({url, active:false, windowId:source.windowId, openerTabId:source.id})
+      .then(() => true, () => false);
+  }
   if (message?.type === "keynav-copy") {
     const address = typeof message.address === "string" && KeyNav.webAddress(message.address);
     if (!address) return Promise.resolve(false);
