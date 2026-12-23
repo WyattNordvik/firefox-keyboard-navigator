@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
-  "name": "Firefox Keyboard Navigator",
-  "version": "0.4.3",
+  "name": "Keyboard Navigator",
+  "version": "0.4.4",
   "description": "Navigate Firefox with keyboard hints, link actions, and a local search of your open tabs.",
   "permissions": [
     "storage",
@@ -39,9 +39,6 @@
           "none"
         ]
       }
-    },
-    "gecko_android": {
-      "strict_min_version": "142.0"
     }
   },
   "background": {
