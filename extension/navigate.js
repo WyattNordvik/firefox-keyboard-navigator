@@ -52,12 +52,19 @@
     document.documentElement.append(panel);
     add("style", "", `
       :host{all:initial}
-      .hint,.notice,.guide{box-sizing:border-box;position:fixed;font:600 14px system-ui;color:#fff;background:#19263d;border:2px solid #ffdf81;border-radius:6px;box-shadow:0 3px 14px #0008}
-      .hint{padding:2px 5px;line-height:17px;min-width:24px;text-align:center;white-space:nowrap;color:#1d2230;background:#ffdf81;border-color:#302c23}
-      .notice{bottom:14px;left:50%;transform:translateX(-50%);padding:7px 12px;max-width:90vw;text-align:center}
-      .guide{top:12px;right:12px;padding:16px;width:min(440px,95vw);max-height:90vh;overflow:auto;pointer-events:auto}
-      .guide h2{font:700 19px system-ui;margin:0 0 8px}.guide dl{display:grid;grid-template-columns:minmax(38px,auto) 1fr;gap:6px 12px;margin:13px 0}.guide dd{margin:0}
-      kbd{color:#ffdf81;font:700 14px ui-monospace,monospace}.guide button{padding:6px 10px;background:#ffdf81;color:#19263d;border:0;border-radius:5px;font:700 14px system-ui}
+      .hint,.notice,.guide{box-sizing:border-box;position:fixed;font:600 14px/1.44 system-ui,sans-serif;color:#eef7f4;background:#141b21;border:1px solid #415350;box-shadow:0 8px 30px #0007}
+      .hint{padding:2px 5px;line-height:17px;min-width:24px;text-align:center;white-space:nowrap;color:#292014;background:#ffdf81;border-color:#422b10;border-radius:6px;font:750 13px/17px ui-monospace,monospace;box-shadow:0 2px 7px #000a}
+      .notice{bottom:14px;left:50%;transform:translateX(-50%);padding:8px 13px;border-radius:12px;border-left:3px solid #a5f3d3;max-width:90vw;text-align:center}
+      .guide{top:14px;right:14px;padding:17px;width:min(432px,calc(100vw - 28px));max-height:calc(100vh - 28px);overflow:auto;pointer-events:auto;background:linear-gradient(145deg,#213430 0,#141b21 56%);border-radius:16px}
+      .guide h2{font:740 20px/1.2 system-ui;margin:0 0 8px;letter-spacing:-.025em}.guide p{margin:8px 0;color:#aec2bc}
+      .guide dl{display:grid;grid-template-columns:minmax(33px,auto) 1fr;gap:5px 10px;align-items:center;margin:12px 0}
+      .guide dt,.guide dd{margin:0;padding:3px 0}.guide dd{border-bottom:1px solid #34444b}
+      .guide button{padding:8px 11px;width:100%;text-align:left;background:#1a242b;color:#eef7f4;border:1px solid #415350;border-radius:9px;font:670 13px system-ui;cursor:pointer}
+      .guide button:hover,.guide button:focus-visible{border-color:#a5f3d3;outline:1px solid #a5f3d3;outline-offset:2px}
+      .guide p:first-of-type{overflow-wrap:anywhere}
+      .eyebrow{color:#a5f3d3;font:700 10px system-ui;letter-spacing:.13em;text-transform:uppercase;margin:0 0 4px}
+      kbd{display:inline-block;text-align:center;min-width:23px;padding:2px 5px;border-radius:5px;border:1px solid #415350;background:#1a242b;color:#a5f3d3;font:700 12px/1.25 ui-monospace,monospace}
+      @media (forced-colors:active){.hint,.notice,.guide{border:1px solid CanvasText}.guide button:focus-visible{outline-color:Highlight}}
     `);
   }
   function targetRect(el) {
@@ -109,6 +116,7 @@
     const guide = add("section", "guide");
     guide.setAttribute("role","dialog");
     guide.setAttribute("aria-label","Keyboard Navigator quick start");
+    add("div","eyebrow","Navigator / Guide",guide);
     add("h2","","Keyboard Navigator",guide);
     add("p","",`Press ${bindings.hints}, then type the yellow label next to what you want. Scroll and use ${bindings.hints} again to see farther down. Escape closes any overlay. Press Alt+Shift+K to pause or resume across tabs.`,guide);
     add("p","",`Press ${bindings.linkActions} for link actions. Type a yellow label to choose a link. Then Enter opens it, N opens a background tab, and C copies the address.`,guide);
@@ -130,6 +138,7 @@
     box.setAttribute("role","dialog");
     box.setAttribute("aria-label","Link actions");
     box.setAttribute("aria-modal","true");
+    add("div","eyebrow","Navigator / Link",box);
     add("h2","","Link actions",box);
     add("p","",link.textContent?.trim().slice(0,120) || new URL(address).hostname,box);
     const activateChoice = action => {

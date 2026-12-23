@@ -1,11 +1,23 @@
-html{color-scheme:light dark;font:15px system-ui}
-body{margin:0}
-main{padding:16px}
-header{display:flex;align-items:center;justify-content:space-between;gap:12px}
-h1{font-size:1.35rem;margin:0 0 10px}
-button,input{font:inherit}
-#query{box-sizing:border-box;width:100%;padding:8px}
-#results{max-height:54vh;overflow:auto;margin:8px 0}
-.tab-row{padding:8px;border-radius:5px;cursor:pointer;overflow-wrap:anywhere}
-.tab-row[aria-selected="true"]{background:Highlight;color:HighlightText}
-.tab-site{font-size:.8rem}
+main {max-width:710px;margin:auto;padding:19px 20px 12px}
+header {align-items:center;margin-bottom:14px}
+#close {padding:6px 10px;color:var(--muted);background:var(--surface)}
+.search {display:flex;align-items:center;gap:11px;min-width:0;background:var(--surface);padding:0 11px;border:1px solid var(--edge);border-radius:13px}
+.search:focus-within {border-color:var(--mint);box-shadow:0 0 0 2px #a5f3d322}
+.search-icon {color:var(--mint);font-size:1.18rem;font-weight:750}
+#query {min-width:0;width:100%;padding:10px 0;background:transparent;border:0;outline:none}
+#query::placeholder {color:var(--muted);opacity:1}
+#results {max-height:min(52vh,340px);overflow:auto;scrollbar-width:thin;scrollbar-color:var(--edge) transparent;margin:9px 0 8px}
+.tab-row {display:grid;grid-template-columns:1fr auto;align-items:center;gap:2px 10px;padding:8px 10px;border:1px solid transparent;border-radius:10px;cursor:pointer;overflow-wrap:anywhere}
+.tab-row:hover {background:var(--raised)}
+.tab-row[aria-selected="true"] {background:#1d3932;border-color:#518371}
+.tab-row[aria-selected="true"] .tab-selection {color:var(--mint)}
+.tab-title {font-size:.93rem;font-weight:670}
+.tab-site {grid-column:1;font-size:.76rem;color:var(--muted)}
+.tab-selection {grid-column:2;grid-row:1 / span 2;color:transparent;font-size:.92rem}
+.picker-foot {border-top:1px solid var(--edge);padding-top:8px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;font-size:.77rem}
+.key-ribbon {display:flex;align-items:center;gap:7px;color:var(--muted)}
+@media (forced-colors:active) {
+  .search {border:1px solid CanvasText}
+  .tab-row[aria-selected="true"] {border:2px solid Highlight}
+  .tab-row[aria-selected="true"] .tab-selection {color:Highlight}
+}

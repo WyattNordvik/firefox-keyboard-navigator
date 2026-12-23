@@ -10,14 +10,15 @@ function highlight() {
 function draw() {
   matches=KeyNav.matchingTabs(tabs,input.value);selected=0;list.replaceChildren();
   for (const [i,tab] of matches.entries()) {
-    const row=document.createElement("div"), title=document.createElement("div"), site=document.createElement("div");
+    const row=document.createElement("div"), title=document.createElement("div"), site=document.createElement("div"), marker=document.createElement("span");
     row.id="tab-"+i;row.className="tab-row";row.setAttribute("role","option");
-    title.textContent=tab.title;
+    title.className="tab-title";title.textContent=tab.title;
     site.className="tab-site";site.textContent=[tab.site,tab.active?"Current tab":""].filter(Boolean).join(" · ");
-    row.append(title,site);list.append(row);
+    marker.className="tab-selection";marker.textContent="↵";marker.setAttribute("aria-hidden","true");
+    row.append(title,site,marker);list.append(row);
     row.addEventListener("click",event=>{if (event.isTrusted) choose(i);});
   }
-  status.textContent=matches.length ? `${matches.length} ${matches.length===1?"tab":"tabs"} · ↑ ↓ to choose · Enter to switch · Esc to close` : "No matching tabs";
+  status.textContent=matches.length ? `${matches.length} ${matches.length===1?"tab":"tabs"}` : "No matching tabs";
   highlight();
 }
 async function choose(index) {

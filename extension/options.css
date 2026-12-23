@@ -1,8 +1,24 @@
-:root{color-scheme:light dark;font:16px/1.5 system-ui;background:Canvas;color:CanvasText}
-body{margin:0;min-width:min(395px,95vw)}
-main{max-width:620px;margin:0 auto;padding:18px}
-h1{font-size:1.45rem;margin:0}.buttons{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
-#bindings{display:grid;gap:6px}label{display:grid;grid-template-columns:1fr 3rem;align-items:center;gap:12px}
-input{width:2.6rem;text-align:center}.buttons button,input{font:inherit}kbd{font-weight:bold}
-#status{min-height:1.5em} :focus-visible{outline:2px solid LinkText;outline-offset:2px}
-.practice-step{border:1px solid;padding:16px;margin:14px 0}.practice-step p{max-width:55ch}
+body {min-width:min(420px,100vw)}
+main {max-width:690px;margin:auto;padding:22px}
+header {margin-bottom:16px}
+.intro {border:1px solid var(--edge);border-left:3px solid var(--mint);border-radius:13px;background:var(--surface);padding:12px 14px;margin:0 0 18px}
+fieldset {min-inline-size:0;margin:0;padding:12px;border:1px solid var(--edge);border-radius:15px;background:var(--surface)}
+legend {padding:0 6px;font-weight:720}
+#bindings {display:grid;gap:5px;margin-top:10px}
+#bindings label {display:grid;grid-template-columns:minmax(0,1fr) 3rem;gap:12px;align-items:center;padding:5px 8px;border-radius:8px}
+#bindings label:nth-child(odd) {background:var(--raised)}
+#bindings input,.practice-input {min-width:0;border:1px solid var(--edge);border-radius:7px;padding:5px 8px;background:var(--ink)}
+#bindings input {width:2.8rem;text-align:center;color:var(--mint);font:700 .9rem ui-monospace,monospace}
+.buttons {display:flex;flex-wrap:wrap;gap:7px;margin-top:12px}
+#status {min-height:1.45em;margin-top:8px;color:var(--mint)}
+.footnote {border-top:1px solid var(--edge);padding-top:11px;font-size:.8rem}
+.practice-step {border:1px solid var(--edge);border-radius:16px;background:var(--surface);padding:16px 18px;margin:12px 0}
+.practice-step p {max-width:58ch;margin:7px 0 10px}
+.practice-controls {display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.practice-input {width:min(12rem,100%)}
+.practice-scroll {min-height:38vh}
+#result {color:var(--mint);margin:8px 0 0}
+@media (max-width:470px) {
+  main {padding:16px}
+  .buttons button {flex:1 1 auto}
+}

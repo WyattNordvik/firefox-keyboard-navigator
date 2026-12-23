@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Keyboard Navigator practice</title>
+<link rel="stylesheet" href="theme.css">
 <link rel="stylesheet" href="options.css">
 <script defer src="keys.js"></script>
 <script defer src="navigate.js"></script>
@@ -11,31 +12,33 @@
 </head>
 <body>
 <main>
-<h1>Try Keyboard Navigator</h1>
-<p>Use <kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>K</kbd> to turn it on across tabs (Option on a Mac). The examples below use the default keys; <kbd>?</kbd> shows your actual shortcuts.</p>
+<header><div class="identity"><img src="mark.svg" class="mark" alt=""><div><span class="eyebrow">Navigator / Practice</span><h1>Try Keyboard Navigator</h1></div></div></header>
+<p class="intro">Use <kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>K</kbd> to turn it on across tabs (Option on a Mac). The examples below use the default keys; <kbd>?</kbd> shows your actual shortcuts.</p>
 <section class="practice-step">
 <h2>1. Pick a control</h2>
 <p>Press <kbd>f</kbd>, then type the yellow label next to “Try clicking this.”</p>
-<button type="button" id="test">Try clicking this</button>
+<button type="button" class="primary" id="test">Try clicking this</button>
 <p id="result" role="status"></p>
 </section>
 <section class="practice-step">
 <h2>2. Type without interference</h2>
 <p>Press <kbd>i</kbd>, pick the label, and try typing “fjk”. Press Tab to leave the field.</p>
+<div class="practice-controls">
 <label for="field">Practice field</label>
-<input id="field" style="width:12rem;text-align:start">
+<input id="field" class="practice-input">
 <button type="button" id="unfocus">Leave the field</button>
+</div>
 </section>
 <section class="practice-step">
 <h2>3. Open a link another way</h2>
 <p>Press <kbd>Shift+F</kbd> and type the yellow label beside the practice link. Press <kbd>N</kbd> to open in a background tab, <kbd>C</kbd> to copy its address, <kbd>Enter</kbd> for normal opening, or <kbd>Esc</kbd> to cancel.</p>
 <a href="https://example.com/">Practice link to example.com</a>
 </section>
-<section class="practice-step" style="min-height:45vh">
+<section class="practice-step practice-scroll">
 <h2>4. Get around</h2>
 <p>Press <kbd>d</kbd> to scroll down and <kbd>u</kbd> to scroll back. Use <kbd>f</kbd> again after scrolling for fresh labels. <kbd>g</kbd> returns to the top.</p>
 </section>
-<section class="practice-step" style="min-height:35vh">
+<section class="practice-step practice-scroll">
 <h2>5. Try the overlay</h2>
 <p>Press <kbd>Shift+T</kbd> to search the tabs in this window by title or site. Use the arrow keys to pick a result, <kbd>Enter</kbd> to switch, or <kbd>Esc</kbd> to cancel.</p>
 <p>In a regular web tab, use <kbd>Shift+H</kbd> to go back and <kbd>Shift+L</kbd> to go forward.</p>
