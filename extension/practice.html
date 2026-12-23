@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Keyboard Navigator practice</title>
+<link rel="stylesheet" href="options.css">
+<script defer src="keys.js"></script>
+<script defer src="navigate.js"></script>
+<script defer src="practice.js"></script>
+</head>
+<body>
+<main>
+<h1>Try Keyboard Navigator</h1>
+<p>Use <kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>K</kbd> to turn it on here (Option on a Mac). The examples below use the default keys; <kbd>?</kbd> shows your actual shortcuts.</p>
+<section class="practice-step">
+<h2>1. Pick a control</h2>
+<p>Press <kbd>f</kbd>, then type the yellow label next to “Try clicking this.”</p>
+<button type="button" id="test">Try clicking this</button>
+<p id="result" role="status"></p>
+</section>
+<section class="practice-step">
+<h2>2. Type without interference</h2>
+<p>Press <kbd>i</kbd>, pick the label, and try typing “fjk”. Press Tab to leave the field.</p>
+<label for="field">Practice field</label>
+<input id="field" style="width:12rem;text-align:start">
+<button type="button" id="unfocus">Leave the field</button>
+</section>
+<section class="practice-step" style="min-height:45vh">
+<h2>3. Get around</h2>
+<p>Press <kbd>d</kbd> to scroll down and <kbd>u</kbd> to scroll back. Use <kbd>f</kbd> again after scrolling for fresh labels. <kbd>g</kbd> returns to the top.</p>
+</section>
+<section class="practice-step" style="min-height:35vh">
+<h2>4. Try the overlay</h2>
+<p>Press <kbd>?</kbd> to open your shortcut guide. <kbd>Escape</kbd> closes it.</p>
+</section>
+</main>
+</body>
+</html>

@@ -1,0 +1,46 @@
+{
+  "manifest_version": 3,
+  "name": "Firefox Keyboard Navigator",
+  "version": "0.1.0",
+  "description": "Follow visible link hints, scroll and jump through pages, and learn or rebind your keys.",
+  "permissions": [
+    "storage"
+  ],
+  "action": {
+    "default_title": "Keyboard Navigator shortcuts",
+    "default_popup": "options.html"
+  },
+  "options_ui": {
+    "page": "options.html",
+    "open_in_tab": true
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://*/*",
+        "http://*/*"
+      ],
+      "js": [
+        "keys.js",
+        "navigate.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "keyboard-navigator@xel.local",
+      "strict_min_version": "140.0",
+      "data_collection_permissions": {
+        "required": [
+          "none"
+        ]
+      }
+    }
+  },
+  "background": {
+    "scripts": [
+      "session.js"
+    ]
+  }
+}

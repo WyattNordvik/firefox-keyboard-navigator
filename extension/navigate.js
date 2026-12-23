@@ -1,0 +1,168 @@
+(() => {
+  "use strict";
+  const K = globalThis.KeyNav;
+  let bindings = {...K.defaults}, panel, shadow, mode, prefix = "", markers = [], refresh;
+  let active = false, stateChanged = false;
+  function reloadTabState() {
+    browser.runtime.sendMessage({type:"keynav-state"}).then(enabled => {
+      if (!stateChanged) active = enabled === true;
+    }).catch(() => {});
+  }
+  reloadTabState();
+  window.addEventListener("pageshow", event => {if(event.persisted) {stateChanged=false;reloadTabState();}});
+  browser.storage.local.get("bindings").then(({bindings: saved}) => {bindings = K.load(saved);}).catch(() => {});
+  browser.storage.onChanged.addListener((changes, area) => {
+    if (area === "local" && changes.bindings) bindings = K.load(changes.bindings.newValue);
+  });
+  const fields = 'textarea, input:not([type]), input:is([type="text"],[type="search"],[type="url"],[type="email"],[type="tel"],[type="number"]), [role="textbox"], [contenteditable="true"], [contenteditable=""]';
+  const controls = 'a[href], button, input:not([type="hidden"]), select, textarea, summary, [role="button"], [role="link"], [role="menuitem"], [role="tab"], [tabindex]:not([tabindex="-1"])';
+  const escape = () => {panel?.remove(); panel = shadow = mode = null; prefix = ""; markers = []; cancelAnimationFrame(refresh);};
+  function add(tag, className, message, mount = shadow) {
+    const el = document.createElement(tag);
+    if (className) el.className = className;
+    if (message) el.textContent = message;
+    mount.append(el);
+    return el;
+  }
+  function overlay() {
+    panel = document.createElement("div");
+    Object.assign(panel.style, {position:"fixed",inset:"0",zIndex:"2147483647",pointerEvents:"none"});
+    shadow = panel.attachShadow({mode:"closed"});
+    document.documentElement.append(panel);
+    add("style", "", `
+      :host{all:initial}
+      .hint,.notice,.guide{box-sizing:border-box;position:fixed;font:600 14px system-ui;color:#fff;background:#19263d;border:2px solid #ffdf81;border-radius:6px;box-shadow:0 3px 14px #0008}
+      .hint{padding:2px 5px;line-height:17px;min-width:24px;text-align:center;white-space:nowrap;color:#1d2230;background:#ffdf81;border-color:#302c23}
+      .notice{bottom:14px;left:50%;transform:translateX(-50%);padding:7px 12px;max-width:90vw;text-align:center}
+      .guide{top:12px;right:12px;padding:16px;width:min(440px,95vw);max-height:90vh;overflow:auto;pointer-events:auto}
+      .guide h2{font:700 19px system-ui;margin:0 0 8px}.guide dl{display:grid;grid-template-columns:minmax(38px,auto) 1fr;gap:6px 12px;margin:13px 0}.guide dd{margin:0}
+      kbd{color:#ffdf81;font:700 14px ui-monospace,monospace}.guide button{padding:6px 10px;background:#ffdf81;color:#19263d;border:0;border-radius:5px;font:700 14px system-ui}
+    `);
+  }
+  function targetRect(el) {
+    if (!el.isConnected || el.closest('[inert], [aria-hidden="true"], [aria-disabled="true"]') || el.matches(":disabled")) return null;
+    const style = getComputedStyle(el);
+    if (style.visibility !== "visible" || style.opacity === "0" || style.pointerEvents === "none") return null;
+    for (const r of el.getClientRects()) {
+      const left=Math.max(0,r.left), top=Math.max(0,r.top), right=Math.min(innerWidth,r.right), bottom=Math.min(innerHeight,r.bottom);
+      if (right-left < 6 || bottom-top < 6) continue;
+      const points = [[(right+left)/2,(bottom+top)/2],[left+3,top+3],[right-3,bottom-3]];
+      if (points.some(([x,y]) => {const hit = document.elementFromPoint(x,y);return hit === el || (hit && el.contains(hit));})) return {left,top};
+    }
+    return null;
+  }
+  function showHints(kind) {
+    escape(); mode = kind;
+    const out = [];
+    for (const el of document.querySelectorAll(kind === "fields" ? fields : controls)) {
+      if (el.matches('input[type="password"], input[type="file"], input[type="hidden"]')) continue;
+      const r = targetRect(el);
+      if (!r) continue;
+      const parent = el.parentElement?.closest(controls);
+      if (parent?.matches('a[href], button') && targetRect(parent)) continue;
+      out.push({el, ...r});
+    }
+    out.sort((a,b) => a.top-b.top || a.left-b.left);
+    overlay();
+    const live = add("div", "notice", out.length ? `${out.length} targets · Type a yellow label · Escape cancels` : "No visible targets here · Scroll and try again");
+    live.setAttribute("role","status");
+    const labels = K.labels(out.length);
+    const used = [];
+    markers = out.map(({el,left,top}, i) => {
+      const badge = add("span", "hint", labels[i]);
+      badge.setAttribute("aria-hidden","true");
+      const x = Math.min(innerWidth-36, left+2);
+      let y = Math.min(innerHeight-25, top+2);
+      for (let n=0; n<8 && used.some(([a,b]) => Math.abs(a-x)<36 && Math.abs(b-y)<22); n++) y = (y+22) % Math.max(1,innerHeight-24);
+      used.push([x,y]);
+      badge.style.left = Math.max(0,x) + "px"; badge.style.top = Math.max(0,y) + "px";
+      return {el,badge,label:labels[i]};
+    });
+  }
+  function showHelp() {
+    escape(); mode = "help"; overlay();
+    const guide = add("section", "guide");
+    guide.setAttribute("role","dialog");
+    guide.setAttribute("aria-label","Keyboard Navigator quick start");
+    add("h2","","Keyboard Navigator",guide);
+    add("p","",`Press ${bindings.hints}, then type the yellow label next to what you want. Scroll and use ${bindings.hints} again to see farther down. Escape closes any overlay. Press Alt+Shift+K to pause or resume on this tab.`,guide);
+    add("p","","Try it on YouTube: scroll to the video you want, then hint it directly. Inside a text field, your normal typing takes over.",guide);
+    const list = add("dl","","",guide);
+    for (const [name,[,description]] of Object.entries(K.actions)) {
+      add("kbd","",bindings[name],add("dt","","",list)); add("dd","",description,list);
+    }
+    const close = add("button","","Close tutorial (Esc)",guide);
+    close.type="button"; close.addEventListener("click",escape);
+  }
+  function activate(el) {
+    escape();
+    if (!targetRect(el)) return;
+    const link = el.closest("a[href]");
+    if (link && !/^(https?:|mailto:|tel:)$/i.test(link.protocol)) {link.focus();return;}
+    if (K.typing(el) || el.matches('input, select, textarea, [type="submit"], [type="reset"]') || el.form) {
+      el.focus(); return;
+    }
+    el.focus({preventScroll:true}); el.click();
+  }
+  function scroller(event) {
+    let el = event.composedPath()[0];
+    if (!(el instanceof HTMLElement) || el === document.body || el === document.documentElement) return window;
+    while (el && el !== document.body) {
+      if (el.scrollHeight > el.clientHeight + 5 && /auto|scroll/.test(getComputedStyle(el).overflowY)) return el;
+      el = el.parentElement;
+    }
+    return window;
+  }
+  function scroll(action,event) {
+    const area=scroller(event);
+    const pace = area === window ? innerHeight : area.clientHeight;
+    const behavior = matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth";
+    if (action === "top" || action === "bottom") area.scrollTo({top:action === "top" ? 0 : Number.MAX_SAFE_INTEGER,behavior});
+    else area.scrollBy({top:({next:110,prev:-110,pageNext:pace*.85,pagePrev:-pace*.85})[action],behavior});
+  }
+  function consume(event) {event.preventDefault();event.stopImmediatePropagation();}
+  window.addEventListener("keydown", event => {
+    if (!event.isTrusted || event.defaultPrevented || event.isComposing || event.keyCode===229) return;
+    const key = event.key;
+    if (key === "Escape" && mode) {consume(event); escape();return;}
+    if (event.altKey && event.shiftKey && !event.ctrlKey && !event.metaKey && event.code === "KeyK") {
+      if (event.repeat) return;
+      consume(event);escape();active=!active;stateChanged=true;
+      browser.runtime.sendMessage({type:"keynav-set",enabled:active}).catch(()=>{});
+      overlay();mode="notice";
+      add("div","notice",active?`Navigator on · ${bindings.help} for shortcuts`:"Navigator paused").setAttribute("role","status");
+      const notice=panel;setTimeout(() => {if(panel===notice) escape();},1500);
+      return;
+    }
+    if (!active || event.altKey || event.ctrlKey || event.metaKey || event.composedPath().some(K.typing)) return;
+    if (mode === "help") return;
+    if (mode==="fields" || mode==="links") {
+      if (event.repeat) return;
+      if (key === "Backspace") {consume(event);prefix=prefix.slice(0,-1);}
+      else if (/^[a-z]$/.test(key)) {consume(event);prefix+=key;}
+      else {if (key==="Tab") escape();return;}
+      const valid = markers.filter(({label}) => label.startsWith(prefix));
+      if (valid.length===1 && valid[0].label===prefix) {activate(valid[0].el);return;}
+      if (!valid.length) prefix = "";
+      for (const item of markers) item.badge.hidden=!item.label.startsWith(prefix);
+      return;
+    }
+    const action=Object.keys(bindings).find(name=>bindings[name]===key);
+    if (!action) return;
+    if (event.repeat && ["hints","edit","help","top","bottom"].includes(action)) return;
+    consume(event);
+    if (action==="hints") showHints("links");
+    else if (action==="edit") showHints("fields");
+    else if (action==="help") showHelp();
+    else {escape();scroll(action,event);}
+  },true);
+  window.addEventListener("click", event => {if(panel && !event.composedPath().includes(panel)) escape();}, true);
+  function reposition() {
+    if (mode!=="fields" && mode!=="links") return;
+    cancelAnimationFrame(refresh);
+    refresh=requestAnimationFrame(()=>showHints(mode));
+  }
+  window.addEventListener("resize",reposition);
+  window.addEventListener("scroll",reposition,true);
+  window.addEventListener("pagehide",()=>{escape();active=false;});
+})();

@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Keyboard Navigator shortcuts</title>
+<link rel="stylesheet" href="options.css">
+<script defer src="keys.js"></script>
+<script defer src="options.js"></script>
+</head>
+<body>
+<main>
+<h1>Keyboard Navigator</h1>
+<p>On a regular web page, press <kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>K</kbd> (Option on Mac) to turn navigation on or off for that tab. The mode carries across pages in that tab. It starts off in new tabs.</p>
+<p>Type the hint key, then the letters shown next to a target. Press <kbd>Escape</kbd> to cancel. Open the in-page guide with the tutorial key.</p>
+<form id="settings">
+<fieldset><legend>Page shortcuts</legend>
+<p>Use one letter, digit, or <kbd>?</kbd> <kbd>;</kbd> <kbd>.</kbd> <kbd>,</kbd> per action. Capital letters require Shift. Each key must be unique.</p>
+<div id="bindings"></div>
+</fieldset>
+<div class="buttons"><button>Save shortcuts</button><button type="button" id="reset">Restore defaults</button><button type="button" id="practice">Open practice page</button></div>
+<p id="status" role="status"></p>
+</form>
+<p>Settings stay in this Firefox profile. This extension does not send data anywhere.</p>
+</main>
+</body>
+</html>

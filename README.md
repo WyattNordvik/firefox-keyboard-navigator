@@ -1,0 +1,39 @@
+# Firefox Keyboard Navigator
+
+Skip the parade of Tab presses. Show letter hints on the links and controls already visible on a page, navigate by screenfuls, and repeat. Built especially for dense sites like YouTube, but it runs on ordinary web pages.
+
+## Start here
+
+1. On a normal web page, press **Alt+Shift+K** (Option+Shift+K on Mac) to enable navigation in that tab. Press it again to pause. The choice survives navigation in that tab, not a browser restart.
+2. Press **F** to see yellow labels, then type one. This can open a link, click a button, or focus a form control. The extension does not submit forms directly.
+3. Use **J/K** to scroll, **D/U** to move by screenfuls, and **F** again to pick something farther down.
+4. Press **?** for the in-page shortcut guide. **Escape** dismisses the guide or hints.
+
+| Default | Action |
+|---|---|
+| Alt+Shift+K | Toggle navigation for the current tab |
+| f | Show visible link and control hints |
+| j / k | Scroll down / up |
+| d / u | Scroll down / up a screen |
+| g / Shift+g | Top / bottom |
+| i | Pick a visible text field |
+| ? | Show the shortcut guide |
+| Esc | Dismiss the active overlay |
+
+Open the toolbar button or the extension's preferences to view and rebind the single-key commands or open an interactive practice page. Capital letters use Shift. The tab toggle and Escape are fixed. Normal typing in editable fields is unaffected. The extension skips Ctrl, Command, and Alt shortcuts, except for its own toggle. Pause to return single keys to the site (e.g. YouTube's native **K** for play/pause).
+
+## Installation
+
+- **Try it locally (Firefox 140+):** clone or download this repository, visit `about:debugging#/runtime/this-firefox`, choose **Load Temporary Add-on**, then select `extension/manifest.json`. Reload already-open web pages after adding it. Firefox removes temporary add-ons on restart.
+- **Keep it after restart:** install a Mozilla-signed XPI when available. An unsigned ZIP or public GitHub repository is not a signed add-on. There is no Mozilla Add-ons listing assumed by this README.
+
+## Permissions and limits
+
+- It runs a content script on HTTP and HTTPS pages to find visible page targets and place hint labels. The permission applies to ordinary sites broadly so it can work without a toolbar click on each one. It does not request tab history or access to all tab metadata.
+- Stores your shortcut choices locally, and the enabled/paused state temporarily for each tab. No telemetry, remote dependencies, requests initiated by the extension, recorded keys, or page content storage. Opening a hint that points to a link still navigates normally.
+- It cannot run on Firefox internal pages, Mozilla's restricted pages or the built-in PDF viewer. The initial version does not traverse embedded frames or shadow DOM, or recognize unlabeled controls that expose no standard focus/click semantics. It only hints currently visible targets; it does not index the rest of the page. Some custom sites or OS-level shortcuts may conflict.
+- Browser-native address bar, Tab, and find shortcuts work as usual when overlays are dismissed. Keep the extension paused where site single-key controls are preferable.
+
+## Development
+
+No dependencies to install. Run `node --test tests/*.test.cjs` from the repository root. To create an unsigned ZIP for submission, run `(cd extension && zip -r ../firefox-keyboard-navigator.zip .)`. Only the files inside `extension/` belong in the add-on package.

@@ -1,0 +1,126 @@
+"""Run with an installed Firefox; uses a throwaway profile and a local fixture."""
+import contextlib
+import http.server
+import json
+import os
+from pathlib import Path
+import shutil
+import socket
+import subprocess
+import tempfile
+import threading
+import time
+import zipfile
+
+root = Path(__file__).resolve().parents[1]
+firefox = os.environ.get("FIREFOX") or shutil.which("firefox") or "/Applications/Firefox.app/Contents/MacOS/firefox"
+
+class Fixture(http.server.BaseHTTPRequestHandler):
+    def do_GET(self):
+        body = b"""<!doctype html><title>Keyboard fixture</title><h1>Test targets</h1>
+        <button id="sample">Sample</button><input id="field" type="text">
+        <script>sample.addEventListener('click',()=>document.body.dataset.clicked='yes')</script>
+        <div style="height:2200px"></div><a href="/next">Far away</a>"""
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.end_headers()
+        self.wfile.write(body)
+    def log_message(self, message, *args):
+        pass
+
+with tempfile.TemporaryDirectory(prefix="keynav-firefox-") as directory, http.server.ThreadingHTTPServer(("127.0.0.1",0),Fixture) as server:
+    base=Path(directory)
+    profile=base/"profile"
+    profile.mkdir()
+    with zipfile.ZipFile(base/"keynav.xpi","w") as archive:
+        for path in sorted((root/"extension").iterdir()):
+            archive.write(path,path.name)
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1",0))
+        port=probe.getsockname()[1]
+    (profile/"user.js").write_text(f'user_pref("marionette.port", {port});\n'
+                                   'user_pref("browser.newtabpage.enabled", false);\n'
+                                   'user_pref("app.update.auto", false);\n'
+                                   'user_pref("browser.shell.checkDefaultBrowser", false);\n')
+    threading.Thread(target=server.serve_forever,daemon=True).start()
+    url=f"http://127.0.0.1:{server.server_port}"
+    with (base/"firefox.log").open("w+") as log:
+        proc=subprocess.Popen([firefox,"--headless","--no-remote","--profile",str(profile),"--marionette","about:blank"],
+                              stdout=log,stderr=subprocess.STDOUT)
+        try:
+            for _ in range(100):
+                try:
+                    channel=socket.create_connection(("127.0.0.1",port),timeout=1)
+                    break
+                except OSError:
+                    time.sleep(.2)
+            else:
+                log.seek(0)
+                raise RuntimeError("Could not connect to isolated Firefox: "+log.read())
+            with contextlib.closing(channel):
+                channel.settimeout(15)
+                stream=channel.makefile("rb")
+                def receive():
+                    size=b""
+                    while (digit:=stream.read(1)) != b":":
+                        if not digit:
+                            raise EOFError("Firefox closed connection")
+                        size+=digit
+                    return json.loads(stream.read(int(size)))
+                receive()
+                sequence=0
+                def call(name, **params):
+                    global sequence
+                    sequence+=1
+                    packet=json.dumps([0,sequence,name,params]).encode()
+                    channel.sendall(str(len(packet)).encode()+b":"+packet)
+                    _, ident,error,data=receive()
+                    assert ident==sequence
+                    if error:
+                        raise RuntimeError(f"{name}: {error}")
+                    return data
+                def evaluate(script):
+                    return call("WebDriver:ExecuteScript",script=script,args=[])["value"]
+                def keys(key, modifiers=()):
+                    keydown=lambda value:{"type":"keyDown","value":value}
+                    keyup=lambda value:{"type":"keyUp","value":value}
+                    actions=[*map(keydown,modifiers),keydown(key),keyup(key),*map(keyup,reversed(modifiers))]
+                    call("WebDriver:PerformActions",actions=[{"type":"key","id":"smoke-keyboard","actions":actions}])
+                    call("WebDriver:ReleaseActions")
+                call("WebDriver:NewSession",capabilities={"alwaysMatch":{}})
+                received=call("Addon:Install",path=str(base/"keynav.xpi"),temporary=True)
+                print("Temporary install:",received,flush=True)
+                call("WebDriver:Navigate",url=url)
+                time.sleep(.4)
+                keys("f")
+                assert evaluate("return document.documentElement.children.length") == 2
+                keys("K",("\ue00a","\ue008"))
+                assert evaluate("return document.documentElement.children.length") == 3
+                keys("f")
+                keys("a")
+                assert evaluate("return document.body.dataset.clicked") == "yes"
+                keys("i")
+                keys("a")
+                for value in "fjk":
+                    keys(value)
+                assert evaluate("return document.querySelector('input').value") == "fjk"
+                evaluate("document.activeElement.blur()")
+                keys("d")
+                time.sleep(.6)
+                assert evaluate("return scrollY") > 100
+                keys("?")
+                assert evaluate("return document.documentElement.children.length") == 3
+                keys("\ue00c")
+                assert evaluate("return document.documentElement.children.length") == 2
+                call("WebDriver:Navigate",url=url+"/next")
+                time.sleep(.4)
+                keys("f")
+                assert evaluate("return document.documentElement.children.length") == 3
+                print("Passed: install, paused default, hints & activation, text entry, scroll, guide & Escape, same-tab navigation.")
+        finally:
+            server.shutdown()
+            proc.terminate()
+            try:
+                proc.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                proc.kill()
