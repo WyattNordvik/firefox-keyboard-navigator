@@ -35,7 +35,15 @@ with tempfile.TemporaryDirectory(prefix="keynav-firefox-") as directory, http.se
     profile.mkdir()
     with zipfile.ZipFile(base/"keynav.xpi","w") as archive:
         for path in sorted((root/"extension").iterdir()):
-            archive.write(path,path.name)
+            if path.name!="manifest.json":
+                archive.write(path,path.name)
+        manifest=json.loads((root/"extension/manifest.json").read_text())
+        manifest["content_scripts"][0]["js"].append("test-fixture.js")
+        archive.writestr("manifest.json",json.dumps(manifest))
+        archive.writestr("test-fixture.js", """
+          if (location.hostname==="127.0.0.1" && location.pathname==="/test-enable-number-tabs")
+            browser.storage.local.set({numberTabs:true}).then(()=>document.body.dataset.numberTabs="enabled");
+        """)
     with socket.socket() as probe:
         probe.bind(("127.0.0.1",0))
         port=probe.getsockname()[1]
@@ -181,7 +189,33 @@ with tempfile.TemporaryDirectory(prefix="keynav-firefox-") as directory, http.se
                     assert evaluate("return document.documentElement.children.length") == 2
                     keys("f")
                     assert evaluate("return document.documentElement.children.length") == 2
-                print("Passed: paused default, hints, text entry, scroll, guide, navigation, global on/off in existing and new tabs, link menu, Escape and selecting a different link, copied URL, background-tab action without switching, and back/forward history.")
+                call("WebDriver:SwitchToWindow",handle=first)
+                keys("K",("\ue00a","\ue008"))
+                time.sleep(.25)
+                keys("2",("\ue00a",))
+                assert evaluate("return document.visibilityState") == "visible"
+                call("WebDriver:SwitchToWindow",handle=third)
+                call("WebDriver:Navigate",url=url+"/test-enable-number-tabs")
+                time.sleep(.3)
+                assert evaluate("return document.body.dataset.numberTabs") == "enabled"
+                call("WebDriver:Navigate",url=url+"/third")
+                call("WebDriver:SwitchToWindow",handle=first)
+                time.sleep(.3)
+                evaluate("document.querySelector('#field').focus()")
+                keys("2",("\ue00a",))
+                assert evaluate("return document.visibilityState") == "visible"
+                evaluate("document.activeElement.blur()")
+                keys("2",("\ue00a",))
+                time.sleep(.25)
+                assert evaluate("return document.visibilityState") == "hidden"
+                call("WebDriver:SwitchToWindow",handle=second)
+                assert evaluate("return location.pathname") == "/already-open"
+                keys("9",("\ue00a",))
+                time.sleep(.25)
+                assert evaluate("return document.visibilityState") == "hidden"
+                call("WebDriver:SwitchToWindow",handle=third)
+                assert evaluate("return location.pathname") == "/third"
+                print("Passed: paused default, hints, text entry, scroll, guide, navigation, global on/off in existing and new tabs, link menu, Escape and selecting a different link, copied URL, background-tab action without switching, back/forward history, and opt-in Option-number tab switching.")
         finally:
             server.shutdown()
             proc.terminate()

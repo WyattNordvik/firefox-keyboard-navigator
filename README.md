@@ -21,10 +21,13 @@ Skip the parade of Tab presses. Show letter hints on the links and controls alre
 | i | Pick a visible text field |
 | ? | Show the shortcut guide |
 | Esc | Dismiss the active overlay |
+| Option+1–8 / Option+9 | Jump to a visible tab / the last visible tab (optional; Alt on other keyboards) |
 
 Open the toolbar button or the extension's preferences to view and rebind the single-key commands or open an interactive practice page. Capital letters use Shift. The global toggle and Escape are fixed. Normal typing in editable fields is unaffected. The extension skips Ctrl, Command, and Alt shortcuts, except for its own toggle. Pause to return single keys to the site (e.g. YouTube's native **K** for play/pause).
 
 For link actions, use **Shift+F** and type a label. Choose **Enter** to open normally, **N** for a background tab without switching away, or **C** to copy its address. **Escape** closes the menu. Link actions apply to ordinary HTTP and HTTPS links.
+
+Enable Option-number tab switching in the extension preferences. It works only on regular web pages, when Navigator is on and you are not editing text. It skips hidden tabs and does not change Firefox’s native shortcuts.
 
 ## Installation
 

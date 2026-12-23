@@ -2,6 +2,7 @@
   "use strict";
   const K = globalThis.KeyNav;
   let bindings = {...K.defaults}, panel, shadow, mode, prefix = "", markers = [], refresh, restoreFocus;
+  let numberTabs = false;
   let active = false, stateRevision = 0, togglePending = false;
   function syncState() {
     const revision = ++stateRevision;
@@ -16,9 +17,11 @@
   });
   syncState();
   window.addEventListener("pageshow", event => {if (event.persisted) syncState();});
-  browser.storage.local.get("bindings").then(({bindings: saved}) => {bindings = K.load(saved);}).catch(() => {});
+  browser.storage.local.get(["bindings","numberTabs"]).then(prefs => {bindings = K.load(prefs.bindings);numberTabs = prefs.numberTabs === true;}).catch(() => {});
   browser.storage.onChanged.addListener((changes, area) => {
-    if (area === "local" && changes.bindings) bindings = K.load(changes.bindings.newValue);
+    if (area !== "local") return;
+    if (changes.bindings) bindings = K.load(changes.bindings.newValue);
+    if (changes.numberTabs) numberTabs = changes.numberTabs.newValue === true;
   });
   const fields = 'textarea, input:not([type]), input:is([type="text"],[type="search"],[type="url"],[type="email"],[type="tel"],[type="number"]), [role="textbox"], [contenteditable="true"], [contenteditable=""]';
   const controls = 'a[href], button, input:not([type="hidden"]), select, textarea, summary, [role="button"], [role="link"], [role="menuitem"], [role="tab"], [tabindex]:not([tabindex="-1"])';
@@ -109,6 +112,7 @@
     add("p","",`Press ${bindings.hints}, then type the yellow label next to what you want. Scroll and use ${bindings.hints} again to see farther down. Escape closes any overlay. Press Alt+Shift+K to pause or resume across tabs.`,guide);
     add("p","",`Press ${bindings.linkActions} for link actions. Type a yellow label to choose a link. Then Enter opens it, N opens a background tab, and C copies the address.`,guide);
     add("p","","Try it on YouTube: scroll to the video you want, then hint it directly. Inside a text field, your normal typing takes over.",guide);
+    if (numberTabs) add("p","","Option+1–8 jumps to a visible tab; Option+9 jumps to the last tab.",guide);
     const list = add("dl","","",guide);
     for (const [name,[,description]] of Object.entries(K.actions)) {
       add("kbd","",bindings[name],add("dt","","",list)); add("dd","",description,list);
@@ -204,7 +208,17 @@
       }).catch(syncState).finally(() => {togglePending=false;});
       return;
     }
-    if (!active || event.altKey || event.ctrlKey || event.metaKey || event.composedPath().some(K.typing)) return;
+    if (!active || event.ctrlKey || event.metaKey || event.composedPath().some(K.typing)) return;
+    if (event.altKey) {
+      const number = numberTabs && !event.shiftKey && mode !== "linkMenu" && mode !== "help" && /^Digit[1-9]$/.test(event.code) && Number(event.code.slice(-1));
+      if (!number) return;
+      consume(event);
+      if (!event.repeat) {
+        escape();
+        browser.runtime.sendMessage({type:"keynav-switch-tab",number}).catch(()=>{});
+      }
+      return;
+    }
     if (mode === "help" || mode === "linkMenu") return;
     if (mode === "links" && key === bindings.linkActions) {
       consume(event); if (!event.repeat) showHints("actionHints");return;
