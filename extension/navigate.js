@@ -53,12 +53,15 @@
     add("style", "", `
       :host{all:initial}
       .hint,.notice,.guide{box-sizing:border-box;position:fixed;font:600 14px/1.44 system-ui,sans-serif;color:#eef7f4;background:#141b21;border:1px solid #415350;box-shadow:0 8px 30px #0007}
-      .hint{padding:2px 5px;line-height:17px;min-width:24px;text-align:center;white-space:nowrap;color:#292014;background:#ffdf81;border-color:#422b10;border-radius:6px;font:750 13px/17px ui-monospace,monospace;box-shadow:0 2px 7px #000a}
+      .hint{padding:2px 5px;line-height:17px;min-width:24px;text-align:center;white-space:nowrap;color:#112b22;background:#a5f3d3;border-color:#245445;border-radius:6px;font:750 13px/17px ui-monospace,monospace;box-shadow:0 0 0 1px #101b17d9,0 2px 8px #0009}
       .notice{bottom:14px;left:50%;transform:translateX(-50%);padding:8px 13px;border-radius:12px;border-left:3px solid #a5f3d3;max-width:90vw;text-align:center}
       .guide{top:14px;right:14px;padding:17px;width:min(432px,calc(100vw - 28px));max-height:calc(100vh - 28px);overflow:auto;pointer-events:auto;background:linear-gradient(145deg,#213430 0,#141b21 56%);border-radius:16px}
       .guide h2{font:740 20px/1.2 system-ui;margin:0 0 8px;letter-spacing:-.025em}.guide p{margin:8px 0;color:#aec2bc}
+      .guide .quick-start{border:1px solid #415350;border-left:3px solid #a5f3d3;border-radius:10px;padding:9px 11px;background:#141b21;margin:9px 0 13px}
+      .guide .key-group{margin:13px 0 0;color:#a5f3d3;font:700 10px system-ui;text-transform:uppercase;letter-spacing:.12em}
       .guide dl{display:grid;grid-template-columns:minmax(33px,auto) 1fr;gap:5px 10px;align-items:center;margin:12px 0}
-      .guide dt,.guide dd{margin:0;padding:3px 0}.guide dd{border-bottom:1px solid #34444b}
+      .guide dt,.guide dd{margin:0;padding:4px 0}.guide dt{white-space:nowrap}.guide dd{border-bottom:1px solid #34444b;color:#eef7f4}
+      .guide .tag{color:#aec2bc;margin-top:12px;font-size:12px}
       .guide button{padding:8px 11px;width:100%;text-align:left;background:#1a242b;color:#eef7f4;border:1px solid #415350;border-radius:9px;font:670 13px system-ui;cursor:pointer}
       .guide button:hover,.guide button:focus-visible{border-color:#a5f3d3;outline:1px solid #a5f3d3;outline-offset:2px}
       .guide p:first-of-type{overflow-wrap:anywhere}
@@ -100,7 +103,7 @@
     }
     out.sort((a,b) => a.top-b.top || a.left-b.left);
     overlay();
-    const live = add("div", "notice", out.length ? `${out.length} targets · Type a yellow label · Escape cancels` : "No visible targets here · Scroll and try again");
+    const live = add("div", "notice", out.length ? `${out.length} targets · Type a mint label · Escape cancels` : "No visible targets here · Scroll and try again");
     live.setAttribute("role","status");
     const labels = K.labels(out.length);
     const used = [];
@@ -118,14 +121,29 @@
     guide.setAttribute("aria-label","Keyboard Navigator quick start");
     add("div","eyebrow","Navigator / Guide",guide);
     add("h2","","Keyboard Navigator",guide);
-    add("p","",`Press ${bindings.hints}, then type the yellow label next to what you want. Scroll and use ${bindings.hints} again to see farther down. Escape closes any overlay. Press Alt+Shift+K to pause or resume across tabs.`,guide);
-    add("p","",`Press ${bindings.linkActions} for link actions. Type a yellow label to choose a link. Then Enter opens it, N opens a background tab, and C copies the address.`,guide);
-    add("p","","Try it on YouTube: scroll to the video you want, then hint it directly. Inside a text field, your normal typing takes over.",guide);
-    const list = add("dl","","",guide);
-    for (const [name,[,description]] of Object.entries(K.actions)) {
-      add("kbd","",bindings[name],add("dt","","",list)); add("dd","",description,list);
+    const showKey=key=>/^[A-Z]$/.test(key) ? ["Shift",key] : [key.toUpperCase()];
+    const intro=add("p","quick-start","",guide);
+    intro.append("Press ");
+    for (const [index,key] of showKey(bindings.hints).entries()) {
+      if (index) intro.append(" + ");
+      add("kbd","",key,intro);
     }
-    const close = add("button","","Close tutorial (Esc)",guide);
+    intro.append(" and type the mint label next to the item you want.");
+    function group(title,rows) {
+      add("h3","key-group",title,guide);
+      const list=add("dl","","",guide);
+      for (const [keys,description] of rows) {
+        const term=add("dt","","",list);
+        keys.forEach((key,index)=>{if (index) term.append(" + ");add("kbd","",key,term);});
+        add("dd","",description,list);
+      }
+    }
+    const rows=names=>names.map(name=>[showKey(bindings[name]),K.actions[name][1]]);
+    group("Links & tabs",rows(["hints","linkActions","tabSearch","back","forward"]));
+    group("Move around",rows(["next","prev","pageNext","pagePrev","top","bottom"]));
+    group("Typing & controls",[...rows(["edit","help"]),[["Alt","Shift","K"],"Toggle Navigator (Option on Mac)"],[["Esc"],"Close the active menu"]]);
+    add("p","tag","Typing in a text field uses the website’s normal keys.",guide);
+    const close = add("button","","Close shortcut guide",guide);
     close.type="button"; close.addEventListener("click",escape);
   }
   function showLinkActions(link) {

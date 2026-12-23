@@ -5,7 +5,7 @@ Skip the parade of Tab presses. Show letter hints on the links and controls alre
 ## Start here
 
 1. On a normal web page, press **Alt+Shift+K** (Option+Shift+K on Mac) to enable navigation across open and new web tabs. Press it again to pause everywhere. The choice lasts until Firefox restarts.
-2. Press **F** to see yellow labels, then type one. This can open a link, click a button, or focus a form control. The extension does not submit forms directly.
+2. Press **F** to see mint labels, then type one. This can open a link, click a button, or focus a form control. The extension does not submit forms directly.
 3. Use **J/K** to scroll, **D/U** to move by screenfuls, and **F** again to pick something farther down.
 4. Press **?** for the in-page shortcut guide. **Escape** dismisses the guide or hints.
 
