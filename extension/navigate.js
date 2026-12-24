@@ -22,7 +22,7 @@
     if (changes.bindings) bindings = K.load(changes.bindings.newValue);
   });
   const fields = 'textarea, input:not([type]), input:is([type="text"],[type="search"],[type="url"],[type="email"],[type="tel"],[type="number"]), [role="textbox"], [contenteditable="true"], [contenteditable=""]';
-  const controls = 'a[href], button, input:not([type="hidden"]), select, textarea, summary, [role="button"], [role="link"], [role="menuitem"], [role="tab"], [tabindex]:not([tabindex="-1"])';
+  const controls = 'a[href], button, input:not([type="hidden"]), select, textarea, summary, [role="button"], [role="link"], [role="menuitem"], [role="tab"], [role="slider"], video, [tabindex]:not([tabindex="-1"])';
   const escape = () => {panel?.remove(); panel = shadow = mode = null; prefix = ""; markers = []; restoreFocus=hintScrollMode=null; clearTimeout(scrollTimer);};
   function setActive(enabled) {
     active = enabled === true;
@@ -70,20 +70,61 @@
       @media (forced-colors:active){.hint,.notice,.guide{border:1px solid CanvasText}.guide button:focus-visible{outline-color:Highlight}}
     `);
   }
+  // Author components can put controls inside nested shadow trees. Do not
+  // enter Firefox's own anonymous video/input UI; video gets its own controls.
+  function authorRoot(el) {
+    return el.shadowRoot ?? (el.localName.includes("-") ? el.openOrClosedShadowRoot : null);
+  }
+  function* queryControls(root, selector) {
+    for (const el of root.querySelectorAll("*")) {
+      if (el.matches(selector)) yield el;
+      const nested = authorRoot(el);
+      if (nested) yield* queryControls(nested,selector);
+    }
+  }
+  function deepActive() {
+    let el=document.activeElement;
+    while (el) {
+      const focused=authorRoot(el)?.activeElement;
+      if (!focused || focused===el) return el;
+      el=focused;
+    }
+    return null;
+  }
+  function composedParent(el) {
+    return el.assignedSlot || el.parentElement || el.getRootNode().host || null;
+  }
+  function composedClosest(el,selector) {
+    for (let node=el; node; node=composedParent(node)) if (node.matches(selector)) return node;
+    return null;
+  }
+  function pointHits(el,x,y) {
+    let hit=document.elementFromPoint(x,y);
+    // A hit on a shadow control is initially reported as its outer host.
+    while (hit && hit!==el) {
+      const root=authorRoot(hit), inner=root?.elementFromPoint?.(x,y);
+      if (!inner || inner===hit || inner.getRootNode()!==root && !inner.assignedSlot) break;
+      hit=inner;
+    }
+    for (let node=hit; node; node=composedParent(node)) if (node===el) return true;
+    return false;
+  }
   function targetRect(el) {
-    if (!el.isConnected || el.closest('[inert], [aria-hidden="true"], [aria-disabled="true"]') || el.matches(":disabled")) return null;
+    if (!el.isConnected || composedClosest(el,'[inert], [hidden], [aria-hidden="true"], [aria-disabled="true"]') || el.matches(":disabled")) return null;
+    if (!(el instanceof HTMLElement)) return null;
+    for (let node=el;node;node=composedParent(node)) if (getComputedStyle(node).opacity==="0") return null;
     const style = getComputedStyle(el);
-    if (style.visibility !== "visible" || style.opacity === "0" || style.pointerEvents === "none") return null;
+    if (style.visibility !== "visible" || style.pointerEvents === "none") return null;
     for (const r of el.getClientRects()) {
       const left=Math.max(0,r.left), top=Math.max(0,r.top), right=Math.min(innerWidth,r.right), bottom=Math.min(innerHeight,r.bottom);
       if (right-left < 6 || bottom-top < 6) continue;
-      const points = [[(right+left)/2,(bottom+top)/2],[left+3,top+3],[right-3,bottom-3]];
-      if (points.some(([x,y]) => {const hit = document.elementFromPoint(x,y);return hit === el || (hit && el.contains(hit));})) return {left,top};
+      const points = [[(right+left)/2,(bottom+top)/2],[left+3,top+3],[right-3,bottom-3],[left+3,bottom-3],[right-3,top+3]];
+      if (points.some(([x,y]) => pointHits(el,x,y))) return {left,top};
     }
     return null;
   }
   function placeBadge(badge,{left,top},used) {
-    const x=Math.min(innerWidth-36,left+2);
+    const x=Math.min(innerWidth-(badge.textContent.includes(" · Video") ? 88 : 36),left+2);
     let y=Math.min(innerHeight-25,top+2);
     for (let n=0;n<8 && used.some(([a,b])=>Math.abs(a-x)<36 && Math.abs(b-y)<22);n++) y=(y+22)%Math.max(1,innerHeight-24);
     used.push([x,y]);
@@ -92,12 +133,12 @@
   function showHints(kind) {
     escape(); mode = kind;
     const out = [];
-    for (const el of document.querySelectorAll(kind === "fields" ? fields : kind === "actionHints" ? "a[href]" : controls)) {
+    for (const el of queryControls(document,kind === "fields" ? fields : kind === "actionHints" ? "a[href]" : controls)) {
       if (kind === "actionHints" && !K.webAddress(el.href)) continue;
       if (el.matches('input[type="password"], input[type="file"], input[type="hidden"]')) continue;
       const r = targetRect(el);
       if (!r) continue;
-      const parent = el.parentElement?.closest(controls);
+      const parent = composedClosest(composedParent(el),controls);
       if (parent?.matches('a[href], button') && targetRect(parent)) continue;
       out.push({el, ...r});
     }
@@ -110,6 +151,7 @@
     markers = out.map(({el,left,top}, i) => {
       const badge = add("span", "hint", labels[i]);
       badge.setAttribute("aria-hidden","true");
+      if (el instanceof HTMLVideoElement) badge.textContent += " · Video";
       placeBadge(badge,{left,top},used);
       return {el,badge,label:labels[i],visible:true};
     });
@@ -142,7 +184,7 @@
     group("Links & tabs",rows(["hints","linkActions","tabSearch","back","forward"]));
     group("Move around",rows(["next","prev","pageNext","pagePrev","top","bottom"]));
     group("Typing & controls",[...rows(["edit","help"]),[["Alt","Shift","K"],"Toggle Navigator (Option on Mac)"],[["Esc"],"Close the active menu"]]);
-    add("p","tag","Typing in a text field uses the website’s normal keys.",guide);
+    add("p","tag","Use a Video hint for play, pause, mute, and seeking. Typing in a field uses the website’s normal keys.",guide);
     const close = add("button","","Close shortcut guide",guide);
     close.type="button"; close.addEventListener("click",escape);
   }
@@ -191,12 +233,65 @@
       if (action) {consume(event);if (!event.repeat) activateChoice(action);}
     });
   }
+  function showVideoActions(video) {
+    const previous=deepActive();
+    overlay(); mode="videoMenu";restoreFocus=previous;
+    const box=add("section","guide",null);
+    box.setAttribute("role","dialog");box.setAttribute("aria-label","Video controls");
+    add("div","eyebrow","Navigator / Media",box);
+    add("h2","","Video controls",box);
+    const status=add("p","","",box);status.setAttribute("role","status");
+    const buttons=new Map();
+    const refresh=()=>{
+      if (mode!=="videoMenu") return;
+      buttons.get("play").textContent=video.paused?"Play":"Pause";
+      buttons.get("mute").textContent=video.muted?"Unmute (M)":"Mute (M)";
+      buttons.get("back").disabled=buttons.get("forward").disabled=!video.seekable.length;
+    };
+    const act=choice=>{
+      if (!video.isConnected) {dismissMenu();return;}
+      status.textContent="";
+      if (choice==="close") {dismissMenu();return;}
+      if (choice==="play") {
+        if (video.paused) video.play().then(refresh,()=>{status.textContent="This player could not start.";});
+        else video.pause();
+      } else if (choice==="mute") video.muted=!video.muted;
+      else if (video.seekable.length) {
+        const ranges=video.seekable;const wanted=video.currentTime+(choice==="back"?-5:5);
+        let target=ranges.start(0);
+        for (let i=0;i<ranges.length;i++) {
+          const candidate=Math.max(ranges.start(i),Math.min(wanted,ranges.end(i)));
+          if (Math.abs(candidate-wanted)<Math.abs(target-wanted)) target=candidate;
+        }
+        video.currentTime=target;
+      }
+      refresh();
+    };
+    for (const [id,title] of [["play","Play"],["back","Back 5 seconds (←)"],["forward","Forward 5 seconds (→)"],["mute","Mute (M)"],["close","Close (Esc)"]]) {
+      const button=add("button","",title,add("p","","",box));button.type="button";
+      button.addEventListener("click",()=>act(id));buttons.set(id,button);
+    }
+    box.addEventListener("keydown", event=>{
+      if (!event.isTrusted || event.altKey || event.metaKey || event.ctrlKey) return;
+      if (event.key==="Tab") {
+        consume(event);
+        const list=[...buttons.values()].filter(button=>!button.disabled), i=list.indexOf(shadow.activeElement);
+        list[(i+(event.shiftKey?-1:1)+list.length)%list.length]?.focus();
+        return;
+      }
+      if (event.shiftKey) return;
+      const choice={ArrowLeft:"back",ArrowRight:"forward",m:"mute"}[event.key];
+      if (choice) {consume(event);if (!event.repeat) act(choice);}
+    });
+    refresh();buttons.get("play").focus({preventScroll:true});
+  }
   function activate(el) {
     escape();
     if (!targetRect(el)) return;
-    const link = el.closest("a[href]");
+    if (el instanceof HTMLVideoElement) {showVideoActions(el);return;}
+    const link = composedClosest(el,"a[href]");
     if (link && !/^(https?:|mailto:|tel:)$/i.test(link.protocol)) {link.focus();return;}
-    if (K.typing(el) || el.matches('input, select, textarea, [type="submit"], [type="reset"]') || el.form) {
+    if (K.typing(el) || el.matches('input, select, textarea, [role="slider"], [type="submit"], [type="reset"]') || el.form) {
       el.focus(); return;
     }
     el.focus({preventScroll:true}); el.click();
@@ -221,7 +316,7 @@
   window.addEventListener("keydown", event => {
     if (!event.isTrusted || event.defaultPrevented || event.isComposing || event.keyCode===229) return;
     const key = event.key;
-    if (key === "Escape" && mode) {consume(event); if (mode==="linkMenu") dismissMenu(); else escape();return;}
+    if (key === "Escape" && mode) {consume(event); if (mode==="linkMenu" || mode==="videoMenu") dismissMenu(); else escape();return;}
     if (event.altKey && event.shiftKey && !event.ctrlKey && !event.metaKey && event.code === "KeyK") {
       if (event.repeat) return;
       consume(event);
@@ -235,8 +330,8 @@
       }).catch(syncState).finally(() => {togglePending=false;});
       return;
     }
-    if (!active || event.altKey || event.ctrlKey || event.metaKey || event.composedPath().some(K.typing)) return;
-    if (mode === "help" || mode === "linkMenu") return;
+    if (!active || event.altKey || event.ctrlKey || event.metaKey || event.composedPath().some(K.typing) || K.typing(deepActive())) return;
+    if (mode === "help" || mode === "linkMenu" || mode === "videoMenu") return;
     if (mode === "links" && key === bindings.linkActions) {
       consume(event); if (!event.repeat) showHints("actionHints");return;
     }

@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Keyboard Navigator",
-  "version": "0.4.4",
+  "version": "0.4.5",
   "description": "Navigate Firefox with keyboard hints, link actions, and a local search of your open tabs.",
   "permissions": [
     "storage",

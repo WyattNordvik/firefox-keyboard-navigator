@@ -21,6 +21,8 @@ Keyboard Navigator starts paused. On an ordinary HTTP(S) page, Alt+Shift+K (Opti
 4. Open two ordinary webpages. From either one, press **Shift+T** to open the extension popup, type part of the other tab’s title or hostname, and press **Enter**. Test **Esc** from the popup to close without changing tabs.
 5. Verify **Shift+H / Shift+L** for history and edit a shortcut in the extension settings.
 
+6. On an ordinary web page with an in-page video or image gallery, press **F**. Visible site media controls, including supported controls in nested author shadow roots, get hints. Selecting a **Video** hint opens the extension's local play/pause, mute and seek controls. This version adds no permissions, media requests, collection, or cross-frame access.
+
 ## Source and packaging
 
 No bundler, generated code, dependencies, or minification. The ZIP contains the files in the repository’s `extension/` directory at the matching release tag. To reproduce: `(cd extension && zip -r ../firefox-keyboard-navigator.zip .)`. The source files inside the ZIP are the original files. Tests and these reviewer notes stay outside the package.
